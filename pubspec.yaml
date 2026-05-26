@@ -1,18 +1,25 @@
-name: mon_app
-description: Application Flutter moderne avec thème vert/blanc.
+name: sn_medocs
+description: Application Flutter pharmacie — Gestion médicaments & disponibilités.
 publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.0.0 <4.0.0'
+  sdk: '>=3.3.0 <4.0.0'
 
 dependencies:
   flutter:
     sdk: flutter
+  # State management
   provider: ^6.1.1
-  cupertino_icons: ^1.0.6
+  # Firebase
+  firebase_core: ^3.6.0
+  firebase_auth: ^5.3.1
+  cloud_firestore: ^5.4.4
+  # Local (garde pour l'historique uniquement)
   shared_preferences: ^2.5.5
+  # Utilitaires
   uuid: ^4.5.3
+  cupertino_icons: ^1.0.6
 
 dev_dependencies:
   flutter_test:

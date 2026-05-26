@@ -12,18 +12,24 @@ class MedicamentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => DetailMedicamentScreen(medicament: medicament),
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      elevation: 2,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        // ✅ InkWell au lieu de GestureDetector — donne le ripple effect
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => DetailMedicamentScreen(medicament: medicament),
+          ),
         ),
-      ),
-      child: Card(
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           child: Row(
             children: [
+              // Icône
               Container(
                 width: 52,
                 height: 52,
@@ -42,6 +48,8 @@ class MedicamentCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 14),
+
+              // Infos
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -63,41 +71,43 @@ class MedicamentCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      medicament.categorie,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: AppColors.primary.withValues(alpha: 0.85),
-                        fontWeight: FontWeight.w500,
-                      ),
+                    Row(
+                      children: [
+                        Text(
+                          medicament.categorie,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.primary.withValues(alpha: 0.85),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          '${medicament.prix.toStringAsFixed(2)} €',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    '${medicament.prix.toStringAsFixed(2)} €',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Transform.scale(
-                    scale: 0.75,
-                    child: Switch(
-                      value: medicament.disponible,
-                      activeTrackColor: AppColors.primary,
-                      activeThumbColor: Colors.white,
-                      onChanged: (_) => context
-                          .read<MedicamentProvider>()
-                          .toggleDisponibilite(medicament.idMedicament),
-                    ),
-                  ),
-                ],
+              const SizedBox(width: 8),
+
+              // ✅ Switch isolé dans GestureDetector qui bloque la propagation
+              GestureDetector(
+                onTap: () {}, // absorbe le tap pour ne pas ouvrir le détail
+                child: Switch(
+                  value: medicament.disponible,
+                  activeTrackColor: AppColors.primary,
+                  activeThumbColor: Colors.white,
+                  onChanged: (_) => context
+                      .read<MedicamentProvider>()
+                      .toggleDisponibilite(medicament.idMedicament),
+                ),
               ),
             ],
           ),
