@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1082464607424",
+    "project_id": "pharmacierecherche",
+    "storage_bucket": "pharmacierecherche.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1082464607424:android:ff140733ddcd24b3b0a125",
+        "android_client_info": {
+          "package_name": "com.example.pharma_loc"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDnS-uV1VIPzGGVofE55-gjOUKJCFN1Vh8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
