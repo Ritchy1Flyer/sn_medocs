@@ -84,7 +84,7 @@ class AppTheme {
         ),
 
         // Cards
-        cardTheme: CardTheme(
+        cardTheme: CardThemeData(
           color: AppColors.white,
           elevation: 2,
           shadowColor: AppColors.primary.withOpacity(0.10),
