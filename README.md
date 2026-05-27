@@ -30,7 +30,7 @@ lib/
 │   ├── visiteur_screen.dart
 │   ├── detail_medicament_screen.dart
 │   └── ajouter_medicament_screen.dart
-├── widgets/          # PrimaryButton, MedicamentCard
+├── widgets/          # PrimaryButton, app_card.dart
 └── main.dart
 ```
 
@@ -39,24 +39,32 @@ lib/
 ## 📱 Écrans
 
 | Écran | Route | Description |
-|------|------|------|
-| `SplashScreen` | `/` | Logo animé + choix Visiteur / Pharmacie |
+|---|---|---|
+| `SplashScreen` | `/` | Choix Visiteur / Pharmacie |
 | `LoginScreen` | `/login` | Connexion espace pharmacie |
-| `HomeScreen` | `/home` | Gestion des médicaments (CRUD) |
-| `VisiteurScreen` | `/visiteur` | Recherche + filtrage par catégorie |
-| `DetailMedicamentScreen` | - | Détail, modification, suppression, historique |
+| `HomeScreen` | `/home` | Gestion médicaments — 3 onglets |
+| `VisiteurScreen` | `/visiteur` | Recherche + filtre catégorie |
+| `DetailMedicamentScreen` | — | Détail, toggle, modification, suppression, historique |
+| `AjouterMedicamentScreen` | — | Formulaire ajout / modification |
+
 
 ---
 
-## ✅ Fonctionnalités
+## ✅ Fonctionnalités Dev 2
 
-- ✅ Ajout / modification / suppression de médicaments
-- ✅ Toggle disponibilité (Disponible / Indisponible)
-- ✅ Historique des modifications
-- ✅ Filtre par catégorie côté visiteur
-- ✅ `dateModification` automatique
-- ✅ Stockage local avec `SharedPreferences`
-- ✅ Architecture MVVM propre et maintenable
+| Fonctionnalité | Statut |
+|---|---|
+| Liste des médicaments | ✅ |
+| Ajout de médicament | ✅ |
+| Modification de médicament | ✅ |
+| Suppression avec confirmation | ✅ |
+| Toggle Disponible / Indisponible | ✅ |
+| Historique des modifications | ✅ |
+| Recherche en temps réel | ✅ |
+| Filtre par catégorie (visiteur) | ✅ |
+| `dateModification` automatique | ✅ |
+| Stockage local offline (SharedPreferences) | ✅ |
+| Prêt pour migration Firestore | ✅ |
 
 ---
 
@@ -70,11 +78,14 @@ lib/
 ## 📦 Dépendances
 
 | Package | Version | Usage |
-|------|------|------|
+|---|---|---|
 | `provider` | ^6.1.1 | Gestion d'état |
-| `cupertino_icons` | ^1.0.6 | Icônes iOS |
-| `shared_preferences` | ^2.5.5 | Stockage local |
+| `firebase_core` | ^3.6.0 | Firebase Core |
+| `firebase_auth` | ^5.3.1 | Authentification |
+| `cloud_firestore` | ^5.4.4 | Base de données |
+| `shared_preferences` | ^2.5.5 | Stockage local (historique) |
 | `uuid` | ^4.5.3 | Génération d'IDs uniques |
+| `cupertino_icons` | ^1.0.6 | Icônes iOS |
 
 ---
 
