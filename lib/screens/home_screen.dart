@@ -1,6 +1,8 @@
 // lib/screens/home_screen.dart
 // Écran principal avec barre de recherche, liste de médicaments et navigation.
 
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/constants/app_colors.dart';

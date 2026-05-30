@@ -1,6 +1,8 @@
 // lib/core/themes/app_theme.dart
 // Définition complète du thème Material de l'application.
 
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
 
@@ -84,15 +86,7 @@ class AppTheme {
         ),
 
         // Cards
-        cardTheme: CardTheme(
-          color: AppColors.white,
-          elevation: 2,
-          shadowColor: AppColors.primary.withOpacity(0.10),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 0),
-        ),
+
 
         // BottomNavigationBar
         bottomNavigationBarTheme: const BottomNavigationBarThemeData(
