@@ -3,11 +3,14 @@
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../core/constants/app_colors.dart';
 import '../core/constants/app_texts.dart';
 import '../providers/auth_provider.dart';
 import '../providers/medicament_provider.dart';
+import '../providers/pharmacy_provider.dart';
 import '../widgets/app_card.dart';
+import 'ajouter_medicament_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -36,7 +39,23 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: const Text(AppTexts.homeTitle),
         actions: [
-          // Bouton déconnexion
+          IconButton(
+            icon: const Icon(Icons.search_rounded),
+            tooltip: 'Recherche avancée',
+            onPressed: () => Navigator.pushNamed(context, '/search'),
+          ),
+          IconButton(
+            icon: const Icon(Icons.add_circle_outline),
+            tooltip: 'Ajouter un médicament',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const AjouterMedicamentScreen(pharmacieId: 'pharmacie_001'),
+                ),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.logout_rounded),
             tooltip: 'Déconnexion',
@@ -47,11 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-
-      body: _selectedIndex == 0
-          ? _buildMedicamentsList()
-          : _buildProfilePage(),
-
+      body: _selectedIndex == 0 ? _buildMedicamentsList() : _buildProfilePage(),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
         onTap: _onNavTap,
@@ -69,8 +84,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ─── Onglet médicaments ───────────────────────────────────────────────────
-
   Widget _buildMedicamentsList() {
     return Consumer<MedicamentProvider>(
       builder: (context, provider, _) {
@@ -78,19 +91,20 @@ class _HomeScreenState extends State<HomeScreen> {
 
         return Column(
           children: [
-            // Barre de recherche
             Container(
               color: AppColors.primary,
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: TextField(
                 controller: _searchCtrl,
-                onChanged: provider.search,
+                onChanged: (value) {
+                  setState(() {});
+                  provider.search(value);
+                },
                 style: const TextStyle(color: AppColors.textPrimary),
                 decoration: InputDecoration(
                   hintText: AppTexts.searchHint,
-                  prefixIcon: const Icon(Icons.search,
-                      color: AppColors.textSecondary),
+                  prefixIcon:
+                      const Icon(Icons.search, color: AppColors.textSecondary),
                   suffixIcon: _searchCtrl.text.isNotEmpty
                       ? IconButton(
                           icon: const Icon(Icons.clear,
@@ -98,6 +112,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           onPressed: () {
                             _searchCtrl.clear();
                             provider.clearSearch();
+                            setState(() {});
                           },
                         )
                       : null,
@@ -111,11 +126,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
-
-            // Sous-titre
             Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Row(
                 children: [
                   Text(
@@ -124,10 +136,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const Spacer(),
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: AppColors.primaryLighter.withOpacity(0.30),
+                      color: AppColors.primaryLighter.withValues(alpha: 0.30),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
@@ -142,8 +154,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
-
-            // Liste
             Expanded(
               child: list.isEmpty
                   ? const Center(
@@ -153,18 +163,21 @@ class _HomeScreenState extends State<HomeScreen> {
                           Icon(Icons.search_off_rounded,
                               size: 56, color: AppColors.textSecondary),
                           SizedBox(height: 12),
-                          Text('Aucun médicament trouvé.',
-                              style:
-                                  TextStyle(color: AppColors.textSecondary)),
+                          Text(
+                            'Aucun médicament trouvé.',
+                            style: TextStyle(color: AppColors.textSecondary),
+                          ),
                         ],
                       ),
                     )
                   : ListView.builder(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 4),
+                        horizontal: 16,
+                        vertical: 4,
+                      ),
                       itemCount: list.length,
-                      itemBuilder: (_, i) =>
-                          MedicamentCard(medicament: list[i]),
+                      itemBuilder: (_, index) =>
+                          MedicamentCard(medicament: list[index]),
                     ),
             ),
           ],
@@ -173,10 +186,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ─── Onglet profil ────────────────────────────────────────────────────────
-
   Widget _buildProfilePage() {
     final email = context.read<AuthProvider>().userEmail ?? '—';
+    final pharmacy = context.watch<PharmacyProvider>().currentPharmacy;
 
     return Padding(
       padding: const EdgeInsets.all(24),
@@ -186,25 +198,44 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 24),
           CircleAvatar(
             radius: 48,
-            backgroundColor: AppColors.primaryLighter.withOpacity(0.35),
+            backgroundColor: AppColors.primaryLighter.withValues(alpha: 0.35),
             child: const Icon(Icons.person_rounded,
                 size: 52, color: AppColors.primary),
           ),
           const SizedBox(height: 16),
-          Text(email,
-              style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 16,
-                  color: AppColors.textPrimary)),
+          Text(
+            email,
+            style: const TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 16,
+              color: AppColors.textPrimary,
+            ),
+          ),
           const SizedBox(height: 4),
-          const Text('Utilisateur',
-              style:
-                  TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+          const Text(
+            'Utilisateur',
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            pharmacy.nom,
+            style: const TextStyle(
+              color: AppColors.primary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           const SizedBox(height: 36),
           Card(
             child: Column(
               children: [
                 _profileTile(Icons.person_outline, 'Mon profil'),
+                const Divider(height: 1),
+                _profileTile(
+                    Icons.storefront_outlined, 'Gérer ma pharmacie'),
+                const Divider(height: 1),
+                _profileTile(Icons.schedule_outlined, 'Horaires et garde'),
+                const Divider(height: 1),
+                _profileTile(Icons.location_on_outlined, 'Localisation'),
                 const Divider(height: 1),
                 _profileTile(Icons.notifications_outlined, 'Notifications'),
                 const Divider(height: 1),
@@ -222,6 +253,12 @@ class _HomeScreenState extends State<HomeScreen> {
         title: Text(label),
         trailing: const Icon(Icons.chevron_right,
             color: AppColors.textSecondary, size: 20),
-        onTap: () {},
+        onTap: () {
+          if (label == 'Gérer ma pharmacie' ||
+              label == 'Horaires et garde' ||
+              label == 'Localisation') {
+            Navigator.pushNamed(context, '/pharmacy-management');
+          }
+        },
       );
 }

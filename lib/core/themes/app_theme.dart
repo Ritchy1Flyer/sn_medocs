@@ -16,7 +16,6 @@ class AppTheme {
           secondary: AppColors.primaryLight,
           onSecondary: AppColors.textOnGreen,
           surface: AppColors.surface,
-          background: AppColors.background,
           error: AppColors.error,
         ),
         scaffoldBackgroundColor: AppColors.background,
@@ -84,10 +83,10 @@ class AppTheme {
         ),
 
         // Cards
-        cardTheme: CardTheme(
+        cardTheme: CardThemeData(
           color: AppColors.white,
           elevation: 2,
-          shadowColor: AppColors.primary.withOpacity(0.10),
+          shadowColor: AppColors.primary.withValues(alpha: 0.10),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),

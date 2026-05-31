@@ -1,9 +1,9 @@
-// lib/screens/splash_screen.dart
-// Écran de démarrage avec animation d'apparition et navigation automatique.
-
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
 import '../core/constants/app_colors.dart';
 import '../core/constants/app_texts.dart';
+import '../providers/auth_provider.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -21,25 +21,39 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void initState() {
     super.initState();
-
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 900),
     );
-
-    _fadeAnim = CurvedAnimation(parent: _controller, curve: Curves.easeIn);
+    _fadeAnim  = CurvedAnimation(parent: _controller, curve: Curves.easeIn);
     _scaleAnim = Tween<double>(begin: 0.75, end: 1.0).animate(
       CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
     );
-
     _controller.forward();
 
-    // Navigation vers le LoginScreen après 2,5 secondes
-    Future.delayed(const Duration(milliseconds: 2500), () {
-      if (mounted) {
-        Navigator.pushReplacementNamed(context, '/login');
-      }
+    Future.delayed(const Duration(milliseconds: 2200), () {
+      if (mounted) _navigate();
     });
+  }
+
+  void _navigate() {
+    final auth = context.read<AuthProvider>();
+
+    // Si déjà connecté → rediriger directement vers le bon écran
+    if (auth.isLoggedIn) {
+      switch (auth.role) {
+        case UserRole.pharmacist:
+          Navigator.pushReplacementNamed(context, '/pharmacist');
+        case UserRole.admin:
+          Navigator.pushReplacementNamed(context, '/admin');
+        case UserRole.visitor:
+          Navigator.pushReplacementNamed(context, '/visitor');
+      }
+      return;
+    }
+
+    // Sinon → sélection de profil
+    Navigator.pushReplacementNamed(context, '/role-selection');
   }
 
   @override
@@ -60,7 +74,6 @@ class _SplashScreenState extends State<SplashScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Logo placeholder
                 Container(
                   width: 110,
                   height: 110,
@@ -69,7 +82,7 @@ class _SplashScreenState extends State<SplashScreen>
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                        color: AppColors.primaryDark.withOpacity(0.3),
+                        color: AppColors.primaryDark.withValues(alpha: 0.3),
                         blurRadius: 24,
                         offset: const Offset(0, 8),
                       ),
@@ -82,37 +95,32 @@ class _SplashScreenState extends State<SplashScreen>
                   ),
                 ),
                 const SizedBox(height: 28),
-
-                // Nom de l'application
                 const Text(
                   AppTexts.appName,
                   style: TextStyle(
                     color: AppColors.white,
-                    fontSize: 34,
+                    fontSize: 36,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 1.5,
                   ),
                 ),
-                const SizedBox(height: 8),
-
-                // Tagline
+                const SizedBox(height: 10),
                 Text(
                   AppTexts.splashTagline,
+                  textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: AppColors.white.withOpacity(0.80),
-                    fontSize: 15,
-                    letterSpacing: 0.4,
+                    color: AppColors.white.withValues(alpha: 0.80),
+                    fontSize: 14,
+                    letterSpacing: 0.3,
                   ),
                 ),
-                const SizedBox(height: 56),
-
-                // Indicateur de chargement
+                const SizedBox(height: 60),
                 SizedBox(
                   width: 28,
                   height: 28,
                   child: CircularProgressIndicator(
                     strokeWidth: 2.5,
-                    color: AppColors.white.withOpacity(0.70),
+                    color: AppColors.white.withValues(alpha: 0.70),
                   ),
                 ),
               ],
