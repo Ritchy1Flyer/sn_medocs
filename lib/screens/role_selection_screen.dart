@@ -13,78 +13,83 @@ class RoleSelectionScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const SizedBox(height: 24),
-              Container(
-                width: 80,
-                height: 80,
-                decoration: const BoxDecoration(
-                  color: AppColors.primary,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.local_pharmacy_rounded,
-                  size: 44,
-                  color: AppColors.white,
-                ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  const SizedBox(height: 24),
+                  Container(
+                    width: 80,
+                    height: 80,
+                    decoration: const BoxDecoration(
+                      color: AppColors.primary,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.local_pharmacy_rounded,
+                      size: 44,
+                      color: AppColors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text(
+                    AppTexts.appName,
+                    style: TextStyle(
+                      fontSize: 32,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primary,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    AppTexts.splashTagline,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 48),
+                  const Text(
+                    'Je suis…',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  _RoleCard(
+                    icon: Icons.search_rounded,
+                    title: AppTexts.roleVisitor,
+                    description: AppTexts.roleVisitorDesc,
+                    color: AppColors.primary,
+                    onTap: () => _selectRole(context, UserRole.visitor),
+                  ),
+                  const SizedBox(height: 16),
+                  _RoleCard(
+                    icon: Icons.storefront_rounded,
+                    title: AppTexts.rolePharmacist,
+                    description: AppTexts.rolePharmacistDesc,
+                    color: AppColors.primaryLight,
+                    onTap: () => _selectRole(context, UserRole.pharmacist),
+                  ),
+                  const SizedBox(height: 16),
+                  _RoleCard(
+                    icon: Icons.admin_panel_settings_rounded,
+                    title: AppTexts.roleAdmin,
+                    description: AppTexts.roleAdminDesc,
+                    color: AppColors.primaryDark,
+                    onTap: () => _selectRole(context, UserRole.admin),
+                  ),
+                ],
               ),
-              const SizedBox(height: 20),
-              const Text(
-                AppTexts.appName,
-                style: TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.primary,
-                  letterSpacing: 1,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                AppTexts.splashTagline,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 15,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 48),
-              const Text(
-                'Je suis…',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 20),
-              _RoleCard(
-                icon: Icons.search_rounded,
-                title: AppTexts.roleVisitor,
-                description: AppTexts.roleVisitorDesc,
-                color: AppColors.primary,
-                onTap: () => _selectRole(context, UserRole.visitor),
-              ),
-              const SizedBox(height: 16),
-              _RoleCard(
-                icon: Icons.storefront_rounded,
-                title: AppTexts.rolePharmacist,
-                description: AppTexts.rolePharmacistDesc,
-                color: AppColors.primaryLight,
-                onTap: () => _selectRole(context, UserRole.pharmacist),
-              ),
-              const SizedBox(height: 16),
-              _RoleCard(
-                icon: Icons.admin_panel_settings_rounded,
-                title: AppTexts.roleAdmin,
-                description: AppTexts.roleAdminDesc,
-                color: AppColors.primaryDark,
-                onTap: () => _selectRole(context, UserRole.admin),
-              ),
-            ],
+            ),
           ),
         ),
       ),
