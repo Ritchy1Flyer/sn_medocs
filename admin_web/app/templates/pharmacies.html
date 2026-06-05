@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Pharmacies — PharmaSN Admin{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-4">
+  <div class="d-flex align-items-center">
+    <i class="bi bi-shop fs-3 me-2" style="color:#2e7d32"></i>
+    <h2 class="mb-0">Pharmacies <span class="badge rounded-pill fs-6" style="background:#e8f5e9;color:#2e7d32">{{ pharmacies|length }}</span></h2>
+  </div>
+</div>
+
+<!-- Filtres rapides -->
+<div class="mb-3">
+  <input type="text" id="searchInput" class="form-control" placeholder="Rechercher par nom ou région…" style="max-width:340px" />
+</div>
+
+<div class="card stat-card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0" id="pharmTable">
+      <thead class="table-light">
+        <tr>
+          <th>Pharmacie</th>
+          <th>Région</th>
+          <th>Contact</th>
+          <th>Statut</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in pharmacies %}
+        <tr>
+          <td>
+            <div class="fw-semibold">{{ p.nom }}</div>
+            <small class="text-muted">{{ p.adresse[:50] }}{% if p.adresse|length > 50 %}…{% endif %}</small>
+          </td>
+          <td><span class="badge rounded-pill" style="background:#e8f5e9;color:#2e7d32">{{ p.region }}</span></td>
+          <td>
+            <small>{% if p.telephone %}<i class="bi bi-telephone me-1"></i>{{ p.telephone }}<br>{% endif %}
+            {% if p.email %}<i class="bi bi-envelope me-1"></i>{{ p.email }}{% endif %}</small>
+          </td>
+          <td>
+            {% if p.is_verified %}
+            <span class="badge badge-verified"><i class="bi bi-patch-check me-1"></i>Vérifiée</span>
+            {% else %}
+            <span class="badge badge-pending"><i class="bi bi-hourglass me-1"></i>En attente</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="d-flex gap-1">
+              <a href="/pharmacies/{{ p.id }}" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-eye"></i>
+              </a>
+              <form method="post" action="/pharmacies/{{ p.id }}/verify" class="d-inline">
+                {% if p.is_verified %}
+                <button class="btn btn-sm btn-outline-warning" title="Retirer la vérification">
+                  <i class="bi bi-x-circle"></i>
+                </button>
+                {% else %}
+                <button class="btn btn-sm text-white" style="background:#2e7d32" title="Vérifier">
+                  <i class="bi bi-patch-check"></i>
+                </button>
+                {% endif %}
+              </form>
+              <a href="/medicaments/import/{{ p.id }}" class="btn btn-sm btn-outline-primary" title="Importer CSV">
+                <i class="bi bi-file-earmark-arrow-up"></i>
+              </a>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center text-muted py-4">Aucune pharmacie enregistrée.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.getElementById("searchInput").addEventListener("input", function() {
+  const q = this.value.toLowerCase();
+  document.querySelectorAll("#pharmTable tbody tr").forEach(row => {
+    row.style.display = row.textContent.toLowerCase().includes(q) ? "" : "none";
+  });
+});
+</script>
+{% endblock %}

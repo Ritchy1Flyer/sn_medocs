@@ -1,141 +1,62 @@
-// lib/providers/pharmacy_provider.dart
-// Gestion des pharmacies partenaires pour la recherche visiteur.
-
-import 'dart:async';
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/api/api_client.dart';
 import '../models/pharmacy_model.dart';
 
-class _RegionPoint {
-  final double latitude;
-  final double longitude;
-
-  const _RegionPoint(this.latitude, this.longitude);
-}
-
 class PharmacyProvider extends ChangeNotifier {
-  static const String _storageKeyPharmacies = 'pharmacies_storage_v1';
-  static const String _storageKeyActivePharmacy = 'active_pharmacy_id_v1';
-
-  final List<PharmacyModel> _pharmacies = List<PharmacyModel>.from(
-    PharmacyModel.sampleData,
-  );
-  String _activePharmacyId = PharmacyModel.sampleData.first.id;
+  final List<PharmacyModel> _pharmacies = [];
+  String? _activePharmacyId;
+  bool _isLoading = false;
+  String? _error;
   int _version = 0;
 
-  int get version => _version;
+  List<PharmacyModel> get all         => List.unmodifiable(_pharmacies);
+  bool                get isLoading   => _isLoading;
+  String?             get error       => _error;
+  int                 get version     => _version;
+  List<String>        get regions     => _pharmacies.map((p) => p.region).toSet().toList()..sort();
+
+  PharmacyModel? get currentPharmacy => _activePharmacyId == null
+      ? null
+      : _pharmacies.firstWhere(
+          (p) => p.id == _activePharmacyId,
+          orElse: () => _pharmacies.first,
+        );
 
   PharmacyProvider() {
-    _loadPersistedState();
+    fetchPharmacies();
   }
 
-  static const Map<String, _RegionPoint> _regionCenters = {
-    'dakar': _RegionPoint(14.7167, -17.4677),
-    'thiès': _RegionPoint(14.7880, -16.9260),
-    'thies': _RegionPoint(14.7880, -16.9260),
-    'saint-louis': _RegionPoint(16.0179, -16.4896),
-    'saint louis': _RegionPoint(16.0179, -16.4896),
-    'kaolack': _RegionPoint(14.1667, -16.0667),
-    'ziguinchor': _RegionPoint(12.5680, -16.2735),
-  };
+  Future<void> fetchPharmacies({String? region}) async {
+    _isLoading = true;
+    _error     = null;
+    notifyListeners();
 
-  List<PharmacyModel> get all => List.unmodifiable(_pharmacies);
-
-  PharmacyModel get currentPharmacy =>
-      _pharmacies.firstWhere((pharmacy) => pharmacy.id == _activePharmacyId);
+    try {
+      final params = <String, String>{};
+      if (region != null) params['region'] = region;
+      final data = await apiClient.get('/pharmacies', query: params) as List;
+      _pharmacies
+        ..clear()
+        ..addAll(data.map((e) => PharmacyModel.fromApi(e as Map<String, dynamic>)));
+      _version++;
+    } on ApiException catch (e) {
+      _error = 'Erreur API (${e.statusCode})';
+    } catch (_) {
+      _error = 'Impossible de charger les pharmacies.';
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
 
   void setActivePharmacy(String pharmacyId) {
-    if (_pharmacies.any((pharmacy) => pharmacy.id == pharmacyId)) {
-      _activePharmacyId = pharmacyId;
-      _version++;
-      notifyListeners();
-      unawaited(_persistState());
-    }
+    _activePharmacyId = pharmacyId;
+    _version++;
+    notifyListeners();
   }
 
-  List<String> get regions {
-    final values =
-        _pharmacies.map((pharmacy) => pharmacy.region).toSet().toList();
-    values.sort();
-    return values;
-  }
-
-  List<PharmacyModel> pharmaciesForMedication(
-    String medicationQuery, {
-    required String region,
-    double? userLatitude,
-    double? userLongitude,
-    bool sameRegionOnly = true,
-  }) {
-    final q = medicationQuery.trim().toLowerCase();
-    final regionKey = region.trim().toLowerCase();
-
-    final results = _pharmacies.where((pharmacy) {
-      final matchesMedication = q.isEmpty || pharmacy.contientMedicaments(q);
-      final matchesRegion = regionKey.isEmpty ||
-          pharmacy.region.trim().toLowerCase() == regionKey;
-      final isOtherRegion = regionKey.isEmpty ||
-          pharmacy.region.trim().toLowerCase() != regionKey;
-
-      return matchesMedication &&
-          (sameRegionOnly ? matchesRegion : isOtherRegion);
-    }).toList();
-
-    results.sort((a, b) {
-      final distanceA = distanceFromSearchPoint(
-            region: region,
-            pharmacy: a,
-            userLatitude: userLatitude,
-            userLongitude: userLongitude,
-          ) ??
-          double.infinity;
-      final distanceB = distanceFromSearchPoint(
-            region: region,
-            pharmacy: b,
-            userLatitude: userLatitude,
-            userLongitude: userLongitude,
-          ) ??
-          double.infinity;
-      return distanceA.compareTo(distanceB);
-    });
-
-    return results;
-  }
-
-  double? distanceFromSearchPoint({
-    required String region,
-    required PharmacyModel pharmacy,
-    double? userLatitude,
-    double? userLongitude,
-  }) {
-    if (userLatitude != null && userLongitude != null) {
-      return pharmacy.distanceTo(userLatitude, userLongitude);
-    }
-    return distanceFromRegion(region, pharmacy);
-  }
-
-  double? distanceFromRegion(String region, PharmacyModel pharmacy) {
-    final center = _regionCenters[_normalize(region)];
-    if (center == null) return null;
-    return pharmacy.distanceTo(center.latitude, center.longitude);
-  }
-
-  void updateCurrentPharmacy(PharmacyModel updatedPharmacy) {
-    final index = _pharmacies.indexWhere(
-      (pharmacy) => pharmacy.id == updatedPharmacy.id,
-    );
-    if (index != -1) {
-      _pharmacies[index] = updatedPharmacy;
-      _version++;
-      notifyListeners();
-      unawaited(_persistState());
-    }
-  }
-
-  void updateCurrentPharmacyProfile({
+  Future<void> updateCurrentPharmacyProfile({
     required String nom,
     required String adresse,
     required String telephone,
@@ -143,92 +64,60 @@ class PharmacyProvider extends ChangeNotifier {
     required String region,
     required double latitude,
     required double longitude,
-  }) {
-    updateCurrentPharmacy(
-      currentPharmacy.copyWith(
-        nom: nom,
-        adresse: adresse,
-        telephone: telephone,
-        email: email,
-        region: region,
-        latitude: latitude,
-        longitude: longitude,
-      ),
-    );
-  }
-
-  void updateCurrentPharmacyHours(Map<String, String> horaires) {
-    updateCurrentPharmacy(
-      currentPharmacy.copyWith(horaires: horaires),
-    );
-  }
-
-  /// Bascule le statut vérifié/non-vérifié d'une pharmacie (admin uniquement).
-  void toggleVerification(String pharmacyId) {
-    final index =
-        _pharmacies.indexWhere((p) => p.id == pharmacyId);
-    if (index != -1) {
-      _pharmacies[index] = _pharmacies[index].copyWith(
-        isVerified: !_pharmacies[index].isVerified,
-      );
-      _version++;
+  }) async {
+    if (_activePharmacyId == null) return;
+    try {
+      await apiClient.put('/pharmacies/$_activePharmacyId', body: {
+        'nom':       nom,
+        'adresse':   adresse,
+        'telephone': telephone,
+        'email':     email,
+        'region':    region,
+        'latitude':  latitude,
+        'longitude': longitude,
+      });
+      await fetchPharmacies();
+    } on ApiException catch (e) {
+      _error = 'Impossible de mettre à jour (${e.statusCode})';
       notifyListeners();
-      unawaited(_persistState());
     }
   }
 
-  /// Liste des pharmacies vérifiées.
-  List<PharmacyModel> get verified =>
-      _pharmacies.where((p) => p.isVerified).toList();
+  Future<void> updateCurrentPharmacyHours(Map<String, String> horaires) async {
+    if (_activePharmacyId == null) return;
+    final jours = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+    final body = jours.map((j) {
+      final h = horaires[j] ?? 'Fermé';
+      final parts = h.split('-');
+      return {
+        'jour': j,
+        'heure_ouverture': parts.length == 2 ? parts[0].trim() : null,
+        'heure_fermeture': parts.length == 2 ? parts[1].trim() : null,
+        'est_ferme': h.trim().toLowerCase() == 'fermé' || h.trim().toLowerCase() == 'ferme',
+      };
+    }).toList();
 
-  /// Liste des pharmacies en attente de vérification.
-  List<PharmacyModel> get pending =>
-      _pharmacies.where((p) => !p.isVerified).toList();
-
-  Future<void> _loadPersistedState() async {
-    final prefs = await SharedPreferences.getInstance();
-    final savedPharmacies = prefs.getString(_storageKeyPharmacies);
-    final savedActiveId = prefs.getString(_storageKeyActivePharmacy);
-
-    if (savedPharmacies != null && savedPharmacies.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(savedPharmacies) as List<dynamic>;
-        final loaded = decoded
-            .whereType<Map>()
-            .map((item) =>
-                PharmacyModel.fromMap(Map<String, dynamic>.from(item)))
-            .where((pharmacy) => pharmacy.id.isNotEmpty)
-            .toList();
-
-        if (loaded.isNotEmpty) {
-          _pharmacies
-            ..clear()
-            ..addAll(loaded);
-        }
-      } catch (_) {
-        // Fallback sur les données intégrées si le stockage est invalide.
-      }
+    try {
+      await apiClient.put('/pharmacies/$_activePharmacyId/horaires', body: body);
+      await fetchPharmacies();
+    } on ApiException catch (e) {
+      _error = 'Erreur mise à jour horaires (${e.statusCode})';
+      notifyListeners();
     }
-
-    if (savedActiveId != null &&
-        _pharmacies.any((pharmacy) => pharmacy.id == savedActiveId)) {
-      _activePharmacyId = savedActiveId;
-    }
-
-    _version++;
-    notifyListeners();
   }
 
-  Future<void> _persistState() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _storageKeyPharmacies,
-      jsonEncode(_pharmacies.map((pharmacy) => pharmacy.toMap()).toList()),
-    );
-    await prefs.setString(_storageKeyActivePharmacy, _activePharmacyId);
-  }
+  static const Map<String, (double, double)> _regionCenters = {
+    'dakar':      (14.7167, -17.4677),
+    'thiès':      (14.7880, -16.9260),
+    'thies':      (14.7880, -16.9260),
+    'saint-louis':(16.0179, -16.4896),
+    'kaolack':    (14.1667, -16.0667),
+    'ziguinchor': (12.5680, -16.2735),
+  };
 
-  static String _normalize(String value) {
-    return value.trim().toLowerCase().replaceAll('é', 'e').replaceAll('è', 'e');
+  double? distanceFromRegion(String region, PharmacyModel pharmacy) {
+    final center = _regionCenters[region.trim().toLowerCase()];
+    if (center == null) return null;
+    return pharmacy.distanceTo(center.$1, center.$2);
   }
 }

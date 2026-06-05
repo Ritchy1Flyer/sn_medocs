@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/constants/app_colors.dart';
+import '../widgets/app_header.dart';
 import '../core/utils/location_service.dart';
 import '../models/pharmacy_model.dart';
 import '../providers/pharmacy_provider.dart';
@@ -45,26 +46,33 @@ class _PharmacyManagementScreenState
   @override
   void initState() {
     super.initState();
-    _hydrate(context.read<PharmacyProvider>().currentPharmacy);
+    // Initialisation vide d'abord pour éviter LateInitializationError dans dispose()
+    _nomCtrl       = TextEditingController();
+    _adresseCtrl   = TextEditingController();
+    _telephoneCtrl = TextEditingController();
+    _emailCtrl     = TextEditingController();
+    _regionCtrl    = TextEditingController();
+    _horairesCtrls = {for (final d in _jours) d: TextEditingController(text: 'Fermé')};
+    _joursOuverts  = {for (final d in _jours) d: false};
+
+    final p = context.read<PharmacyProvider>().currentPharmacy;
+    if (p != null) _hydrate(p);
   }
 
   void _hydrate(PharmacyModel p) {
-    _nomCtrl       = TextEditingController(text: p.nom);
-    _adresseCtrl   = TextEditingController(text: p.adresse);
-    _telephoneCtrl = TextEditingController(text: p.telephone);
-    _emailCtrl     = TextEditingController(text: p.email);
-    _regionCtrl    = TextEditingController(text: p.region);
-    _latitude      = p.latitude  != 0 ? p.latitude  : null;
-    _longitude     = p.longitude != 0 ? p.longitude : null;
-    _horairesCtrls = {
-      for (final d in _jours)
-        d: TextEditingController(text: p.horaires[d] ?? 'Fermé'),
-    };
-    _joursOuverts = {
-      for (final d in _jours)
-        d: (p.horaires[d] ?? 'Fermé').trim().toLowerCase() != 'fermé' &&
-           (p.horaires[d] ?? 'Fermé').trim().toLowerCase() != 'ferme',
-    };
+    _nomCtrl.text       = p.nom;
+    _adresseCtrl.text   = p.adresse;
+    _telephoneCtrl.text = p.telephone;
+    _emailCtrl.text     = p.email;
+    _regionCtrl.text    = p.region;
+    _latitude  = p.latitude  != 0 ? p.latitude  : null;
+    _longitude = p.longitude != 0 ? p.longitude : null;
+    for (final d in _jours) {
+      _horairesCtrls[d]!.text = p.horaires[d] ?? 'Fermé';
+      _joursOuverts[d] =
+          (p.horaires[d] ?? 'Fermé').trim().toLowerCase() != 'fermé' &&
+          (p.horaires[d] ?? 'Fermé').trim().toLowerCase() != 'ferme';
+    }
   }
 
   @override
@@ -82,7 +90,7 @@ class _PharmacyManagementScreenState
 
   Future<void> _captureGps() async {
     setState(() => _gpsLoading = true);
-    final result = await LocationService.getCurrentLocation();
+    final (:result, :error) = await LocationService.getCurrentLocation();
     if (!mounted) return;
     setState(() {
       _gpsLoading = false;
@@ -92,9 +100,12 @@ class _PharmacyManagementScreenState
       }
     });
     if (result == null && mounted) {
+      final msg = error != null
+          ? LocationService.errorMessage(error)
+          : 'GPS non disponible.';
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('GPS non disponible. Vérifiez que la localisation est activée.'),
+        SnackBar(
+          content: Text(msg),
           backgroundColor: AppColors.primaryDark,
           behavior: SnackBarBehavior.floating,
         ),
@@ -105,21 +116,20 @@ class _PharmacyManagementScreenState
   void _save() {
     if (!_formKey.currentState!.validate()) return;
     final provider = context.read<PharmacyProvider>();
-    provider.updateCurrentPharmacy(
-      provider.currentPharmacy.copyWith(
-        nom:       _nomCtrl.text.trim(),
-        adresse:   _adresseCtrl.text.trim(),
-        telephone: _telephoneCtrl.text.trim(),
-        email:     _emailCtrl.text.trim(),
-        region:    _regionCtrl.text.trim(),
-        latitude:  _latitude  ?? provider.currentPharmacy.latitude,
-        longitude: _longitude ?? provider.currentPharmacy.longitude,
-        horaires: {
-          for (final d in _jours)
-            d: _joursOuverts[d]! ? _horairesCtrls[d]!.text.trim() : 'Fermé',
-        },
-      ),
+    final current  = provider.currentPharmacy;
+    provider.updateCurrentPharmacyProfile(
+      nom:       _nomCtrl.text.trim(),
+      adresse:   _adresseCtrl.text.trim(),
+      telephone: _telephoneCtrl.text.trim(),
+      email:     _emailCtrl.text.trim(),
+      region:    _regionCtrl.text.trim(),
+      latitude:  _latitude  ?? current?.latitude  ?? 0,
+      longitude: _longitude ?? current?.longitude ?? 0,
     );
+    provider.updateCurrentPharmacyHours({
+      for (final d in _jours)
+        d: _joursOuverts[d]! ? _horairesCtrls[d]!.text.trim() : 'Fermé',
+    });
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: const Text('Pharmacie mise à jour avec succès.'),
@@ -155,8 +165,16 @@ class _PharmacyManagementScreenState
         if (_observedProviderVersion != provider.version) {
           _observedProviderVersion = provider.version;
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _reloadForm(provider.currentPharmacy);
+            if (mounted && provider.currentPharmacy != null) {
+            _reloadForm(provider.currentPharmacy!);
+          }
           });
+        }
+
+        if (pharmacy == null) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
         }
 
         return Scaffold(
@@ -179,7 +197,7 @@ class _PharmacyManagementScreenState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Sélecteur pharmacie (admin seulement)
+                        // Sélecteur pharmacie (non utilisé en mode pharmacien)
                         if (!widget.embedded) ...[
                           _SectionCard(
                             icon: Icons.storefront_rounded,
@@ -195,7 +213,8 @@ class _PharmacyManagementScreenState
                               onChanged: (v) {
                                 if (v != null) {
                                   provider.setActivePharmacy(v);
-                                  _reloadForm(provider.currentPharmacy);
+                                  final p = provider.currentPharmacy;
+                                  if (p != null) _reloadForm(p);
                                 }
                               },
                               decoration: const InputDecoration(
@@ -394,64 +413,21 @@ class _PharmacyManagementScreenState
 
   Widget _buildEmbeddedHeader(PharmacyModel pharmacy) {
     final isOpen = pharmacy.estOuverte();
-    return Container(
-      color: AppColors.primary,
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: AppColors.white.withValues(alpha: 0.20),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.storefront_rounded,
-                    color: AppColors.white, size: 26),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      pharmacy.nom,
-                      style: const TextStyle(
-                          color: AppColors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold),
-                    ),
-                    Text(
-                      pharmacy.region,
-                      style: TextStyle(
-                          color: AppColors.white.withValues(alpha: 0.80),
-                          fontSize: 13),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: isOpen
-                      ? AppColors.success.withValues(alpha: 0.90)
-                      : Colors.black.withValues(alpha: 0.25),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  isOpen ? 'Ouverte' : 'Fermée',
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
-          ),
+    return AppHeader(
+      title:    pharmacy.nom,
+      subtitle: pharmacy.region,
+      badge: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: isOpen
+              ? AppColors.success.withValues(alpha: 0.85)
+              : Colors.black.withValues(alpha: 0.25),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          isOpen ? 'Ouverte' : 'Fermée',
+          style: const TextStyle(
+              color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
         ),
       ),
     );

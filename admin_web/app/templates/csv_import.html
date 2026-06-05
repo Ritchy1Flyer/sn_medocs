@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Import CSV — {{ pharmacy.nom if pharmacy else '' }}{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <a href="/pharmacies{% if pharmacy %}/{{ pharmacy.id }}{% endif %}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i>Retour
+  </a>
+</div>
+
+<div class="d-flex align-items-center mb-4">
+  <i class="bi bi-file-earmark-arrow-up fs-3 me-2" style="color:#2e7d32"></i>
+  <div>
+    <h2 class="mb-0">Import CSV médicaments</h2>
+    {% if pharmacy %}<p class="text-muted mb-0">{{ pharmacy.nom }} — {{ pharmacy.region }}</p>{% endif %}
+  </div>
+</div>
+
+{% if result %}
+<!-- Résultat import -->
+<div class="card stat-card p-4 mb-4">
+  <h5 class="fw-bold mb-3">Résultat de l'import</h5>
+  <div class="row g-3 mb-3">
+    <div class="col-md-3">
+      <div class="border rounded p-3 text-center">
+        <div class="fs-2 fw-bold text-muted">{{ result.total }}</div>
+        <small class="text-muted">Lignes lues</small>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="border rounded p-3 text-center" style="border-color:#2e7d32 !important">
+        <div class="fs-2 fw-bold" style="color:#2e7d32">{{ result.imported }}</div>
+        <small class="text-muted">Importés</small>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="border rounded p-3 text-center">
+        <div class="fs-2 fw-bold text-warning">{{ result.skipped }}</div>
+        <small class="text-muted">Ignorés</small>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="border rounded p-3 text-center">
+        <div class="fs-2 fw-bold text-danger">{{ result.errors|length }}</div>
+        <small class="text-muted">Erreurs</small>
+      </div>
+    </div>
+  </div>
+  {% if result.errors %}
+  <div class="alert alert-warning">
+    <h6 class="fw-bold">Erreurs détectées :</h6>
+    <ul class="mb-0 small">
+      {% for e in result.errors %}
+      <li>{{ e }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  {% if result.imported > 0 %}
+  <div class="alert alert-success">
+    <i class="bi bi-check-circle me-1"></i>
+    {{ result.imported }} médicament(s) importé(s) avec succès dans le stock de {{ pharmacy.nom }}.
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="card stat-card p-4">
+  <h5 class="fw-bold mb-1">Téléverser un fichier CSV</h5>
+  <p class="text-muted small mb-3">
+    Colonnes acceptées : <code>nom_commercial</code> (obligatoire), <code>dci</code>, <code>categorie</code>,
+    <code>dosage</code>, <code>forme_pharmaceutique</code>, <code>prix</code>, <code>disponible</code>, <code>quantite_stock</code>
+  </p>
+
+  <form method="post" enctype="multipart/form-data">
+    <div class="mb-3">
+      <label class="form-label fw-semibold">Fichier CSV</label>
+      <input type="file" name="file" accept=".csv" class="form-control" required />
+    </div>
+    <button type="submit" class="btn text-white" style="background:#2e7d32">
+      <i class="bi bi-upload me-1"></i>Importer
+    </button>
+  </form>
+
+  <!-- Exemple de format -->
+  <div class="mt-4">
+    <h6 class="text-muted fw-semibold">Exemple de CSV valide</h6>
+    <pre class="bg-light rounded p-3 small">nom_commercial,dci,categorie,dosage,forme_pharmaceutique,prix,disponible
+Doliprane 1000mg,Paracétamol,Antalgique,1000 mg,Comprimes,2.50,true
+Amoxicilline 500mg,Amoxicilline,Antibiotique,500 mg,Gelule,4.80,true
+Ventoline 100µg,Salbutamol,Bronchodilatateur,100 µg,Spray,6.90,false</pre>
+  </div>
+</div>
+{% endblock %}

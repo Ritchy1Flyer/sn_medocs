@@ -33,6 +33,20 @@ class MedicamentReference {
         'dateAjout':           dateAjout.toIso8601String(),
       };
 
+  /// Désérialise la réponse JSON de l'API backend (snake_case).
+  factory MedicamentReference.fromApi(Map<String, dynamic> map) =>
+      MedicamentReference(
+        id:                  map['id']?.toString()              ?? '',
+        nomCommercial:       map['nom_commercial']              ?? '',
+        dci:                 map['dci']                         ?? '',
+        categorie:           map['categorie']                   ?? '',
+        dosage:              map['dosage']                      ?? '',
+        formePharmaceutique: map['forme_pharmaceutique']        ?? '',
+        prixIndicatif:       (map['prix_indicatif'] as num?)?.toDouble() ?? 0,
+        dateAjout:
+            DateTime.tryParse(map['created_at'] ?? '') ?? DateTime.now(),
+      );
+
   factory MedicamentReference.fromMap(Map<String, dynamic> map) =>
       MedicamentReference(
         id:                  map['id']?.toString()          ?? '',

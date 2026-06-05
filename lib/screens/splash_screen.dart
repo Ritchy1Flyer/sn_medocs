@@ -44,8 +44,6 @@ class _SplashScreenState extends State<SplashScreen>
       switch (auth.role) {
         case UserRole.pharmacist:
           Navigator.pushReplacementNamed(context, '/pharmacist');
-        case UserRole.admin:
-          Navigator.pushReplacementNamed(context, '/admin');
         case UserRole.visitor:
           Navigator.pushReplacementNamed(context, '/visitor');
       }
@@ -75,23 +73,23 @@ class _SplashScreenState extends State<SplashScreen>
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  width: 110,
-                  height: 110,
+                  width: 120,
+                  height: 120,
                   decoration: BoxDecoration(
-                    color: AppColors.white,
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                        color: AppColors.primaryDark.withValues(alpha: 0.3),
-                        blurRadius: 24,
-                        offset: const Offset(0, 8),
+                        color: AppColors.primaryDark.withValues(alpha: 0.45),
+                        blurRadius: 32,
+                        offset: const Offset(0, 10),
                       ),
                     ],
                   ),
-                  child: const Icon(
-                    Icons.local_pharmacy_rounded,
-                    size: 60,
-                    color: AppColors.primary,
+                  child: ClipOval(
+                    child: Image.asset(
+                      'assets/images/logo.png',
+                      fit: BoxFit.cover,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 28),

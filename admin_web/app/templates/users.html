@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Utilisateurs — PharmaSN Admin{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center mb-4">
+  <i class="bi bi-people fs-3 me-2" style="color:#2e7d32"></i>
+  <h2 class="mb-0">Utilisateurs <span class="badge rounded-pill fs-6" style="background:#e8f5e9;color:#2e7d32">{{ users|length }}</span></h2>
+</div>
+
+<div class="card stat-card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>Email</th><th>Rôle</th><th>Statut</th><th>Créé le</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td>{{ u.email }}</td>
+          <td>
+            {% if u.role == 'admin' %}
+            <span class="badge" style="background:#1b5e20;color:#fff">Admin</span>
+            {% elif u.role == 'pharmacist' %}
+            <span class="badge" style="background:#e8f5e9;color:#2e7d32">Pharmacien</span>
+            {% else %}
+            <span class="badge bg-light text-muted">Visiteur</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if u.is_active %}
+            <span class="badge bg-success-subtle text-success">Actif</span>
+            {% else %}
+            <span class="badge bg-secondary-subtle text-secondary">Inactif</span>
+            {% endif %}
+          </td>
+          <td class="text-muted small">{{ u.created_at.strftime('%d/%m/%Y') }}</td>
+          <td>
+            {% if u.id != admin.id %}
+            <form method="post" action="/users/{{ u.id }}/toggle-status" class="d-inline">
+              {% if u.is_active %}
+              <button class="btn btn-sm btn-outline-secondary" title="Désactiver">
+                <i class="bi bi-person-x"></i>
+              </button>
+              {% else %}
+              <button class="btn btn-sm btn-outline-success" title="Activer">
+                <i class="bi bi-person-check"></i>
+              </button>
+              {% endif %}
+            </form>
+            {% else %}
+            <span class="text-muted small">Vous</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center text-muted py-4">Aucun utilisateur.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

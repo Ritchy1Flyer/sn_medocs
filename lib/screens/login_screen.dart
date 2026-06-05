@@ -34,8 +34,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final success = await auth.login(_emailCtrl.text.trim(), _passwordCtrl.text);
     if (!mounted) return;
     if (success) {
-      final route = auth.role == UserRole.admin ? '/admin' : '/pharmacist';
-      Navigator.pushReplacementNamed(context, route);
+      Navigator.pushReplacementNamed(context, '/pharmacist');
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -48,18 +47,11 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _fillDemo(String email, String password) {
-    _emailCtrl.text    = email;
-    _passwordCtrl.text = password;
-    setState(() => _showDemoPanel = false);
-  }
-
   @override
   Widget build(BuildContext context) {
     final auth      = context.watch<AuthProvider>();
-    final isAdmin   = auth.role == UserRole.admin;
-    final roleLabel = isAdmin ? AppTexts.roleAdmin : AppTexts.rolePharmacist;
-    final roleColor = isAdmin ? AppColors.primaryDark : AppColors.primaryLight;
+    const roleLabel = AppTexts.rolePharmacist;
+    const roleColor = AppColors.primaryLight;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -93,10 +85,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         color: roleColor.withValues(alpha: 0.15),
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(
-                        isAdmin
-                            ? Icons.admin_panel_settings_rounded
-                            : Icons.storefront_rounded,
+                      child: const Icon(
+                        Icons.storefront_rounded,
                         size: 38,
                         color: roleColor,
                       ),
@@ -112,7 +102,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         color: roleColor.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(20),
                       ),
-                      child: Text(
+                      child: const Text(
                         roleLabel,
                         style: TextStyle(
                           color: roleColor,
@@ -174,8 +164,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       isLoading: auth.isLoading,
                     ),
                     const SizedBox(height: 16),
-                    if (!isAdmin)
-                      TextButton(
+                    TextButton(
                         onPressed: () =>
                             Navigator.pushNamed(context, '/register'),
                         child: const Text(
@@ -197,14 +186,12 @@ class _LoginScreenState extends State<LoginScreen> {
                   icon: Icon(
                     _showDemoPanel
                         ? Icons.expand_less_rounded
-                        : Icons.key_rounded,
+                        : Icons.info_outline_rounded,
                     size: 18,
                     color: AppColors.textSecondary,
                   ),
                   label: Text(
-                    _showDemoPanel
-                        ? 'Masquer les comptes de démo'
-                        : 'Comptes de démo',
+                    _showDemoPanel ? 'Masquer' : 'Compte de test',
                     style: const TextStyle(
                         color: AppColors.textSecondary, fontSize: 13),
                   ),
@@ -225,19 +212,24 @@ class _LoginScreenState extends State<LoginScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'Appuyez sur un compte pour remplir automatiquement',
+                        'Compte pharmacien de test (seed)',
                         style: TextStyle(
-                            fontSize: 12, color: AppColors.textSecondary),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textSecondary),
                       ),
-                      const SizedBox(height: 10),
-                      ...AuthProvider.demoAccounts.map(
-                        (account) => _DemoAccountTile(
-                          email:    account['email']!,
-                          role:     account['role']!,
-                          password: account['password']!,
-                          onTap:    () => _fillDemo(
-                              account['email']!, account['password']!),
-                        ),
+                      const SizedBox(height: 6),
+                      _DemoRow(
+                        label: 'Email',
+                        value: 'test@pharmasn.sn',
+                        onTap: () => setState(
+                            () => _emailCtrl.text = 'test@pharmasn.sn'),
+                      ),
+                      _DemoRow(
+                        label: 'Mot de passe',
+                        value: 'test123',
+                        onTap: () =>
+                            setState(() => _passwordCtrl.text = 'test123'),
                       ),
                     ],
                   ),
@@ -251,66 +243,41 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-class _DemoAccountTile extends StatelessWidget {
-  final String email;
-  final String role;
-  final String password;
+class _DemoRow extends StatelessWidget {
+  final String label;
+  final String value;
   final VoidCallback onTap;
 
-  const _DemoAccountTile({
-    required this.email,
-    required this.role,
-    required this.password,
+  const _DemoRow({
+    required this.label,
+    required this.value,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isAdmin = role == 'Admin';
-    final color   = isAdmin ? AppColors.primaryDark : AppColors.primary;
-
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppColors.white,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: color.withValues(alpha: 0.25)),
-        ),
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
           children: [
-            Icon(
-              isAdmin
-                  ? Icons.admin_panel_settings_rounded
-                  : Icons.storefront_rounded,
-              color: color,
-              size: 20,
+            Text(
+              '$label : ',
+              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
-            const SizedBox(width: 10),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    email,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  Text(
-                    '$role  ·  mot de passe : $password',
-                    style: const TextStyle(
-                        fontSize: 11, color: AppColors.textSecondary),
-                  ),
-                ],
+              child: Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primary,
+                ),
               ),
             ),
-            Icon(Icons.arrow_forward_ios_rounded, size: 14, color: color),
+            const Icon(Icons.copy_rounded, size: 14, color: AppColors.primary),
           ],
         ),
       ),

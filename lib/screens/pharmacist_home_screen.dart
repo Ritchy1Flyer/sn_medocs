@@ -6,6 +6,7 @@ import '../core/utils/location_service.dart';
 import '../providers/auth_provider.dart';
 import '../providers/catalogue_provider.dart';
 import '../providers/pharmacy_provider.dart';
+import '../widgets/app_header.dart';
 import '../widgets/catalogue_card.dart';
 import '../widgets/floating_nav_bar.dart';
 import 'ajouter_medicament_screen.dart';
@@ -30,6 +31,7 @@ class _PharmacistHomeScreenState extends State<PharmacistHomeScreen> {
       final pharmacyId = context.read<AuthProvider>().currentPharmacyId;
       if (pharmacyId != null) {
         context.read<PharmacyProvider>().setActivePharmacy(pharmacyId);
+        context.read<CatalogueProvider>().fetchPharmacyStock(pharmacyId);
         setState(() => _pharmacieId = pharmacyId);
       }
     });
@@ -122,12 +124,15 @@ class _MedicamentsTabState extends State<_MedicamentsTab> {
   Widget build(BuildContext context) {
     final catalogue = context.watch<CatalogueProvider>();
     final nbDispo   = catalogue.nbDisponibles(widget.pharmacieId);
-    final total     = catalogue.catalogue.length;
 
+    // Filtrer sur le stock de cette pharmacie uniquement
     var meds = catalogue.filtrer(
       query:     _searchCtrl.text,
       categorie: _categorie,
-    );
+    ).where((m) => catalogue.isInStock(widget.pharmacieId, m.id)).toList();
+
+    final total = meds.length;
+
     if (_onlyDispos) {
       meds = meds
           .where((m) => catalogue.estDisponible(widget.pharmacieId, m.id))
@@ -138,103 +143,35 @@ class _MedicamentsTabState extends State<_MedicamentsTab> {
 
     return Column(
       children: [
-        // Header vert
-        Container(
-          color: AppColors.primary,
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Text(
-                        'Catalogue',
-                        style: TextStyle(
-                          color: AppColors.white,
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.white.withValues(alpha: 0.20),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          '$nbDispo/$total dispo',
-                          style: const TextStyle(
-                            color: AppColors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
-                      // Filtre "mes dispo seulement"
-                      GestureDetector(
-                        onTap: () =>
-                            setState(() => _onlyDispos = !_onlyDispos),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: _onlyDispos
-                                ? AppColors.success
-                                : AppColors.white.withValues(alpha: 0.20),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            _onlyDispos ? 'Mes dispos' : 'Tout voir',
-                            style: const TextStyle(
-                              color: AppColors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+        AppHeader(
+          title: 'Catalogue',
+          badge: AppHeader.pill('$nbDispo/$total dispo'),
+          actions: [
+            GestureDetector(
+              onTap: () => setState(() => _onlyDispos = !_onlyDispos),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: _onlyDispos
+                      ? AppColors.success
+                      : AppColors.white.withValues(alpha: 0.20),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  _onlyDispos ? 'Mes dispos' : 'Tout voir',
+                  style: const TextStyle(
+                    color: AppColors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                   ),
-                  const SizedBox(height: 10),
-                  // Barre de recherche
-                  TextField(
-                    controller: _searchCtrl,
-                    onChanged: (_) => setState(() {}),
-                    style:
-                        const TextStyle(color: AppColors.textPrimary),
-                    decoration: InputDecoration(
-                      hintText: 'Rechercher dans le catalogue…',
-                      prefixIcon: const Icon(Icons.search_rounded,
-                          color: AppColors.textSecondary),
-                      suffixIcon: _searchCtrl.text.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear,
-                                  color: AppColors.textSecondary),
-                              onPressed: () {
-                                _searchCtrl.clear();
-                                setState(() {});
-                              },
-                            )
-                          : null,
-                      filled: true,
-                      fillColor: AppColors.white,
-                      contentPadding:
-                          const EdgeInsets.symmetric(vertical: 0),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
+          ],
+          bottom: AppHeader.searchBar(
+            controller: _searchCtrl,
+            hint: 'Rechercher dans le catalogue…',
+            onChanged: () => setState(() {}),
           ),
         ),
 
@@ -361,17 +298,18 @@ class _ProfilTabState extends State<_ProfilTab> {
 
   Future<void> _updateGps() async {
     setState(() => _gpsLoading = true);
-    final result = await LocationService.getCurrentLocation();
+    final (:result, :error) = await LocationService.getCurrentLocation();
     if (!mounted) return;
     setState(() => _gpsLoading = false);
     if (result != null) {
       final provider = context.read<PharmacyProvider>();
+      final current = provider.currentPharmacy;
       provider.updateCurrentPharmacyProfile(
-        nom:       provider.currentPharmacy.nom,
-        adresse:   provider.currentPharmacy.adresse,
-        telephone: provider.currentPharmacy.telephone,
-        email:     provider.currentPharmacy.email,
-        region:    provider.currentPharmacy.region,
+        nom:       current?.nom       ?? '',
+        adresse:   current?.adresse   ?? '',
+        telephone: current?.telephone ?? '',
+        email:     current?.email     ?? '',
+        region:    current?.region    ?? '',
         latitude:  result.latitude,
         longitude: result.longitude,
       );
@@ -419,7 +357,7 @@ class _ProfilTabState extends State<_ProfilTab> {
             ),
             const SizedBox(height: 12),
             Text(
-              pharmacy.nom,
+              pharmacy?.nom ?? '',
               style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
@@ -434,7 +372,7 @@ class _ProfilTabState extends State<_ProfilTab> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 _StatPill(
-                    label: pharmacy.region, icon: Icons.location_on_rounded),
+                    label: pharmacy?.region ?? '', icon: Icons.location_on_rounded),
                 const SizedBox(width: 8),
                 _StatPill(
                     label: '$nbDispo médicament${nbDispo > 1 ? 's' : ''} dispo',

@@ -1,3 +1,9 @@
+# Environment & Configuration
+.env
+.env.local
+.env.*.local
+.env.example
+
 # Miscellaneous
 *.class
 *.log
@@ -43,3 +49,43 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Docker
+docker-compose.override.yml
+.dockerignore
+
+# Python / Backend
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+
+# IDE
+.vscode/
+.code/
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+
+# OS
+Thumbs.db
+*.bak
+.history/
+
+# Temp files
+*~
+*.swp
+*.swo
+.swp

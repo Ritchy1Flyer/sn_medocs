@@ -12,7 +12,6 @@ import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
 import 'screens/visiteur_screen.dart';
 import 'screens/pharmacist_home_screen.dart';
-import 'screens/admin_screen.dart';
 
 void main() {
   runApp(const PharmaSNApp());
@@ -41,7 +40,6 @@ class PharmaSNApp extends StatelessWidget {
           '/register':       (_) => const RegisterScreen(),
           '/visitor':        (_) => const VisiteurScreen(),
           '/pharmacist':     (_) => const PharmacistHomeScreen(),
-          '/admin':          (_) => const AdminScreen(),
         },
       ),
     );

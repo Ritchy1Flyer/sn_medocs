@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}{{ pharmacy.nom }} — PharmaSN Admin{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <a href="/pharmacies" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i>Retour
+  </a>
+</div>
+
+<div class="card stat-card p-4 mb-4">
+  <div class="d-flex justify-content-between align-items-start">
+    <div>
+      <h3 class="mb-1">{{ pharmacy.nom }}</h3>
+      <span class="badge rounded-pill me-1" style="background:#e8f5e9;color:#2e7d32">{{ pharmacy.region }}</span>
+      {% if pharmacy.is_verified %}
+      <span class="badge badge-verified"><i class="bi bi-patch-check me-1"></i>Vérifiée</span>
+      {% else %}
+      <span class="badge badge-pending"><i class="bi bi-hourglass me-1"></i>En attente</span>
+      {% endif %}
+    </div>
+    <form method="post" action="/pharmacies/{{ pharmacy.id }}/verify">
+      {% if pharmacy.is_verified %}
+      <button class="btn btn-outline-warning btn-sm">Retirer la vérification</button>
+      {% else %}
+      <button class="btn btn-sm text-white" style="background:#2e7d32">Vérifier cette pharmacie</button>
+      {% endif %}
+    </form>
+  </div>
+
+  <div class="row mt-3 g-2 text-muted small">
+    <div class="col-md-4"><i class="bi bi-geo-alt me-1"></i>{{ pharmacy.adresse }}</div>
+    {% if pharmacy.telephone %}<div class="col-md-4"><i class="bi bi-telephone me-1"></i>{{ pharmacy.telephone }}</div>{% endif %}
+    {% if pharmacy.email %}<div class="col-md-4"><i class="bi bi-envelope me-1"></i>{{ pharmacy.email }}</div>{% endif %}
+    {% if pharmacy.latitude %}<div class="col-md-4"><i class="bi bi-pin-map me-1"></i>{{ pharmacy.latitude }}, {{ pharmacy.longitude }}</div>{% endif %}
+  </div>
+
+  <!-- Horaires -->
+  {% if pharmacy.horaires %}
+  <div class="mt-3">
+    <h6 class="fw-bold">Horaires</h6>
+    <div class="d-flex flex-wrap gap-2">
+      {% for h in pharmacy.horaires %}
+      <span class="badge bg-light text-dark border">
+        {{ h.jour }} :
+        {% if h.est_ferme %}Fermé{% else %}{{ h.heure_ouverture }} – {{ h.heure_fermeture }}{% endif %}
+      </span>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Médicaments -->
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h5 class="mb-0"><i class="bi bi-capsule me-2" style="color:#2e7d32"></i>Stock ({{ medicaments|length }} médicaments)</h5>
+  <a href="/medicaments/import/{{ pharmacy.id }}" class="btn btn-sm text-white" style="background:#2e7d32">
+    <i class="bi bi-file-earmark-arrow-up me-1"></i>Importer CSV
+  </a>
+</div>
+
+<div class="card stat-card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Médicament</th><th>DCI</th><th>Catégorie</th><th>Prix</th><th>Stock</th><th>Statut</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in medicaments %}
+        <tr>
+          <td class="fw-semibold">{{ m.nom_commercial or (m.medicament_catalogue.nom_commercial if m.medicament_catalogue else '—') }}</td>
+          <td class="text-muted small">{{ m.dci or '' }}</td>
+          <td><span class="badge bg-light text-dark">{{ m.categorie or '' }}</span></td>
+          <td>{% if m.prix %}{{ m.prix }} FCFA{% else %}—{% endif %}</td>
+          <td>{{ m.quantite_stock }}</td>
+          <td>
+            <form method="post" action="/medicaments/{{ m.id }}/toggle" class="d-inline">
+              {% if m.disponible %}
+              <button type="submit" class="btn btn-sm border-0 p-0" title="Cliquer pour désactiver">
+                <span class="badge" style="background:#e8f5e9;color:#2e7d32;cursor:pointer">
+                  <i class="bi bi-toggle-on me-1"></i>Disponible
+                </span>
+              </button>
+              {% else %}
+              <button type="submit" class="btn btn-sm border-0 p-0" title="Cliquer pour activer">
+                <span class="badge bg-light text-muted" style="cursor:pointer">
+                  <i class="bi bi-toggle-off me-1"></i>Indisponible
+                </span>
+              </button>
+              {% endif %}
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center text-muted py-4">Aucun médicament enregistré. <a href="/medicaments/import/{{ pharmacy.id }}">Importer un CSV</a></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

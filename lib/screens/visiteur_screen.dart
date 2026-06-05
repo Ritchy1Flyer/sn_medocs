@@ -6,6 +6,7 @@ import '../core/constants/app_texts.dart';
 import '../core/utils/location_service.dart';
 import '../providers/catalogue_provider.dart';
 import '../providers/pharmacy_provider.dart';
+import '../widgets/app_header.dart';
 import '../widgets/floating_nav_bar.dart';
 import 'itinerary_screen.dart';
 
@@ -70,8 +71,10 @@ class _RechercheTabState extends State<_RechercheTab> {
   final _searchCtrl = TextEditingController();
   double? _userLat;
   double? _userLon;
-  bool    _gpsLoading = false;
-  String  _gpsLabel   = AppTexts.gpsButtonLabel;
+  bool    _gpsLoading     = false;
+  bool    _searching      = false;
+  String  _gpsLabel       = AppTexts.gpsButtonLabel;
+  List<ResultatRecherche> _resultats = [];
 
   @override
   void dispose() {
@@ -79,12 +82,48 @@ class _RechercheTabState extends State<_RechercheTab> {
     super.dispose();
   }
 
+  Future<void> _triggerSearch() async {
+    final query = _searchCtrl.text.trim();
+
+    // GPS actif mais pas de texte → pharmacies proches sans appel API
+    if (query.length < 2 && _userLat != null) {
+      final pharmacies = context.read<PharmacyProvider>().all;
+      final results = pharmacies.map((p) {
+        final dist = p.distanceTo(_userLat!, _userLon!);
+        return ResultatRecherche(
+          pharmacie:         p,
+          medicamentsDispos: const [],
+          distanceKm:        dist,
+        );
+      }).toList()
+        ..sort((a, b) => a.distanceKm!.compareTo(b.distanceKm!));
+      if (mounted) setState(() => _resultats = results);
+      return;
+    }
+
+    if (query.length < 2) {
+      setState(() => _resultats = []);
+      return;
+    }
+
+    setState(() => _searching = true);
+    final catalogue     = context.read<CatalogueProvider>();
+    final pharmProvider = context.read<PharmacyProvider>();
+    final results = await catalogue.rechercherPourVisiteur(
+      query:               query,
+      toutesLesPharmacies: pharmProvider.all,
+      userLat:             _userLat,
+      userLon:             _userLon,
+    );
+    if (mounted) setState(() { _resultats = results; _searching = false; });
+  }
+
   Future<void> _getGpsLocation() async {
     setState(() {
       _gpsLoading = true;
       _gpsLabel   = AppTexts.gpsLocating;
     });
-    final result = await LocationService.getCurrentLocation();
+    final (:result, :error) = await LocationService.getCurrentLocation();
     if (!mounted) return;
     setState(() {
       _gpsLoading = false;
@@ -94,15 +133,19 @@ class _RechercheTabState extends State<_RechercheTab> {
         _gpsLabel = 'Position detectee';
       } else {
         _gpsLabel = AppTexts.gpsButtonLabel;
+        final msg = error != null
+            ? LocationService.errorMessage(error)
+            : 'GPS non disponible.';
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('GPS non disponible.'),
+          SnackBar(
+            content: Text(msg),
             backgroundColor: AppColors.primaryDark,
             behavior: SnackBarBehavior.floating,
           ),
         );
       }
     });
+    await _triggerSearch();
   }
 
   @override
@@ -116,176 +159,123 @@ class _RechercheTabState extends State<_RechercheTab> {
   }
 
   Widget _buildHeader() {
-    return Container(
-      color: AppColors.primary,
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.local_pharmacy_rounded,
-                      color: AppColors.white, size: 22),
-                  const SizedBox(width: 8),
-                  const Text(
-                    AppTexts.appName,
-                    style: TextStyle(
-                        color: AppColors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold),
-                  ),
-                  const Spacer(),
-                  TextButton.icon(
-                    onPressed: () => Navigator.pushReplacementNamed(
-                        context, '/role-selection'),
-                    icon: const Icon(Icons.swap_horiz_rounded,
-                        color: AppColors.white, size: 18),
-                    label: const Text('Changer',
-                        style:
-                            TextStyle(color: AppColors.white, fontSize: 13)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _searchCtrl,
-                onChanged: (_) => setState(() {}),
-                style: const TextStyle(color: AppColors.textPrimary),
-                decoration: InputDecoration(
-                  hintText: AppTexts.searchMedHint,
-                  prefixIcon: const Icon(Icons.search_rounded,
-                      color: AppColors.textSecondary),
-                  suffixIcon: _searchCtrl.text.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.clear,
-                              color: AppColors.textSecondary),
-                          onPressed: () {
-                            _searchCtrl.clear();
-                            setState(() {});
-                          },
-                        )
-                      : null,
-                  filled: true,
-                  fillColor: AppColors.white,
-                  contentPadding:
-                      const EdgeInsets.symmetric(vertical: 0),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: _gpsLoading ? null : _getGpsLocation,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _userLat != null
-                        ? AppColors.primaryDark
-                        : AppColors.white,
-                    foregroundColor: _userLat != null
-                        ? AppColors.white
-                        : AppColors.primary,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
-                  ),
-                  icon: _gpsLoading
-                      ? const SizedBox(
-                          width: 18, height: 18,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, color: AppColors.primary),
-                        )
-                      : Icon(_userLat != null
-                          ? Icons.gps_fixed_rounded
-                          : Icons.my_location_rounded),
-                  label: Text(_gpsLabel,
-                      style:
-                          const TextStyle(fontWeight: FontWeight.w600)),
-                ),
-              ),
-            ],
-          ),
+    return AppHeader(
+      title: AppTexts.appName,
+      actions: [
+        TextButton.icon(
+          onPressed: () =>
+              Navigator.pushReplacementNamed(context, '/role-selection'),
+          icon: const Icon(Icons.swap_horiz_rounded,
+              color: AppColors.white, size: 18),
+          label: const Text('Changer',
+              style: TextStyle(color: AppColors.white, fontSize: 13)),
         ),
+      ],
+      bottom: Column(
+        children: [
+          AppHeader.searchBar(
+            controller: _searchCtrl,
+            hint: AppTexts.searchMedHint,
+            onChanged: _triggerSearch,
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: _gpsLoading ? null : _getGpsLocation,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _userLat != null
+                    ? AppColors.primaryDark
+                    : AppColors.white,
+                foregroundColor: _userLat != null
+                    ? AppColors.white
+                    : AppColors.primary,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
+              ),
+              icon: _gpsLoading
+                  ? const SizedBox(
+                      width: 18, height: 18,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: AppColors.primary),
+                    )
+                  : Icon(_userLat != null
+                      ? Icons.gps_fixed_rounded
+                      : Icons.my_location_rounded),
+              label: Text(_gpsLabel,
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+            ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildResults() {
-    return Consumer2<CatalogueProvider, PharmacyProvider>(
-      builder: (context, catalogue, pharmProvider, _) {
-        final query = _searchCtrl.text.trim();
-        if (query.isEmpty && _userLat == null) return _buildEmptyPrompt();
+    final query = _searchCtrl.text.trim();
 
-        final resultats = catalogue.rechercherPourVisiteur(
-          query:               query,
-          toutesLesPharmacies: pharmProvider.all,
-          userLat:             _userLat,
-          userLon:             _userLon,
-        );
+    if (_searching) {
+      return const Center(child: CircularProgressIndicator());
+    }
 
-        if (resultats.isEmpty) return _buildNoResult();
+    if (query.isEmpty && _userLat == null) return _buildEmptyPrompt();
 
-        return ListView.builder(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          itemCount: resultats.length + 1,
-          itemBuilder: (context, index) {
-            if (index == 0) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        query.isNotEmpty
-                            ? 'Resultats pour "$query"'
-                            : 'Pharmacies a proximite',
-                        style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryLighter
-                            .withValues(alpha: 0.3),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        '${resultats.length} pharmacie${resultats.length > 1 ? 's' : ''}',
-                        style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.primary),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }
-            final r = resultats[index - 1];
-            return _PharmacyResultCard(
-              resultat: r,
-              onItinerary: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => ItineraryScreen(
-                    pharmacy:           r.pharmacie,
-                    distanceKm:         r.distanceKm,
-                    searchedMedication: query,
+    if (_resultats.isEmpty) return _buildNoResult();
+
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      itemCount: _resultats.length + 1,
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    query.isNotEmpty
+                        ? 'Résultats pour "$query"'
+                        : 'Pharmacies à proximité',
+                    style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary),
                   ),
                 ),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryLighter.withValues(alpha: 0.3),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '${_resultats.length} pharmacie${_resultats.length > 1 ? 's' : ''}',
+                    style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+        final r = _resultats[index - 1];
+        return _PharmacyResultCard(
+          resultat: r,
+          onItinerary: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ItineraryScreen(
+                pharmacy:           r.pharmacie,
+                distanceKm:         r.distanceKm,
+                searchedMedication: query,
               ),
-            );
-          },
+            ),
+          ),
         );
       },
     );
@@ -353,52 +343,54 @@ class _PharmaciesTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pharmacies = context.watch<PharmacyProvider>().all;
+    final provider   = context.watch<PharmacyProvider>();
+    final pharmacies = provider.all;
     final catalogue  = context.watch<CatalogueProvider>();
 
     return Column(
       children: [
-        Container(
-          color: AppColors.primary,
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-              child: Row(
-                children: [
-                  const Icon(Icons.local_pharmacy_rounded,
-                      color: AppColors.white, size: 22),
-                  const SizedBox(width: 10),
-                  const Text(
-                    'Pharmacies',
-                    style: TextStyle(
-                        color: AppColors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold),
-                  ),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.white.withValues(alpha: 0.22),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      '${pharmacies.length} disponibles',
-                      style: const TextStyle(
-                          color: AppColors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        AppHeader(
+          title: 'Pharmacies',
+          badge: provider.isLoading
+              ? const SizedBox(
+                  width: 16, height: 16,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: AppColors.white),
+                )
+              : AppHeader.pill('${pharmacies.length} disponibles'),
         ),
         Expanded(
-          child: pharmacies.isEmpty
+          child: provider.isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : provider.error != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(32),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.wifi_off_rounded,
+                                size: 52, color: AppColors.textSecondary),
+                            const SizedBox(height: 16),
+                            Text(provider.error!,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                    color: AppColors.textSecondary)),
+                            const SizedBox(height: 16),
+                            ElevatedButton.icon(
+                              onPressed: () => provider.fetchPharmacies(),
+                              icon: const Icon(Icons.refresh_rounded),
+                              label: const Text('Réessayer'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: AppColors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : pharmacies.isEmpty
               ? const _EmptyState(
                   icon: Icons.storefront_outlined,
                   message: 'Aucune pharmacie enregistree.')
@@ -474,29 +466,7 @@ class _AlertesTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        const ColoredBox(
-          color: AppColors.primary,
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(16, 14, 16, 16),
-              child: Row(
-                children: [
-                  Icon(Icons.notifications_rounded,
-                      color: AppColors.white, size: 22),
-                  SizedBox(width: 10),
-                  Text(
-                    'Alertes',
-                    style: TextStyle(
-                        color: AppColors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+        const AppHeader(title: 'Alertes'),
         Expanded(
           child: Center(
             child: Padding(
@@ -691,7 +661,7 @@ class _PharmacyResultCard extends StatelessWidget {
                                 .withValues(alpha: 0.22),
                             borderRadius: BorderRadius.circular(20),
                           ),
-                          child: Text(m.nomCommercial,
+                          child: Text((m['nom'] as String?) ?? '',
                               style: const TextStyle(
                                   fontSize: 11,
                                   color: AppColors.primary,

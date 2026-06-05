@@ -98,6 +98,37 @@ class PharmacyModel {
     );
   }
 
+  /// Désérialise la réponse JSON de l'API backend.
+  factory PharmacyModel.fromApi(Map<String, dynamic> map) {
+    // Les horaires arrivent comme une liste d'objets {jour, heure_ouverture, heure_fermeture, est_ferme}
+    final horairesList = (map['horaires'] as List?) ?? [];
+    final horairesMap = <String, String>{};
+    for (final h in horairesList) {
+      final jour = h['jour'] as String? ?? '';
+      if (h['est_ferme'] == true) {
+        horairesMap[jour] = 'Fermé';
+      } else {
+        final ouv = h['heure_ouverture'] as String? ?? '';
+        final ferm = h['heure_fermeture'] as String? ?? '';
+        horairesMap[jour] = (ouv.isNotEmpty && ferm.isNotEmpty) ? '$ouv-$ferm' : 'Fermé';
+      }
+    }
+
+    return PharmacyModel(
+      id:         map['id']          as String? ?? '',
+      nom:        map['nom']         as String? ?? '',
+      adresse:    map['adresse']     as String? ?? '',
+      telephone:  map['telephone']   as String? ?? '',
+      email:      map['email']       as String? ?? '',
+      region:     map['region']      as String? ?? '',
+      latitude:   (map['latitude']   as num?)?.toDouble() ?? 0,
+      longitude:  (map['longitude']  as num?)?.toDouble() ?? 0,
+      isVerified: map['is_verified'] as bool?   ?? false,
+      horaires:   horairesMap,
+      medicaments: const [],
+    );
+  }
+
   List<String> medicamentsCorrespondants(String query) {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return medicaments;

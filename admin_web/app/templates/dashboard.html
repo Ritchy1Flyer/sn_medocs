@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — PharmaSN Admin{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center mb-4">
+  <i class="bi bi-speedometer2 fs-3 me-2" style="color:#2e7d32"></i>
+  <h2 class="mb-0">Dashboard</h2>
+</div>
+
+<!-- Stat cards -->
+<div class="row g-3 mb-4">
+  {% set cards = [
+    ("Pharmacies", stats.total_pharmacies, "bi-shop", "#2e7d32"),
+    ("Vérifiées",  stats.pharmacies_verified, "bi-patch-check", "#1b5e20"),
+    ("En attente", stats.pharmacies_pending,  "bi-hourglass-split", "#e65100"),
+    ("Utilisateurs", stats.total_users, "bi-people", "#1565c0"),
+    ("Catalogue", stats.total_catalogue, "bi-capsule", "#6a1b9a"),
+    ("Disponibilités", stats.total_disponibles, "bi-check-circle", "#00695c"),
+  ] %}
+  {% for label, value, icon, color in cards %}
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="stat-card card p-3 h-100">
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <i class="bi {{ icon }} fs-4" style="color:{{ color }}"></i>
+        <span class="text-muted small">{{ label }}</span>
+      </div>
+      <div class="fs-2 fw-bold" style="color:{{ color }}">{{ value }}</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-3">
+  <!-- Régions -->
+  <div class="col-md-5">
+    <div class="card stat-card p-3">
+      <h6 class="fw-bold mb-3"><i class="bi bi-geo-alt me-1" style="color:#2e7d32"></i>Régions couvertes</h6>
+      <div class="d-flex flex-wrap gap-2">
+        {% for r in stats.regions %}
+        <span class="badge rounded-pill" style="background:#e8f5e9;color:#2e7d32">{{ r }}</span>
+        {% else %}
+        <span class="text-muted">Aucune région</span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Pharmacies en attente -->
+  <div class="col-md-7">
+    <div class="card stat-card p-3">
+      <h6 class="fw-bold mb-3"><i class="bi bi-hourglass-split me-1" style="color:#e65100"></i>Pharmacies en attente de vérification</h6>
+      {% if pending_pharmacies %}
+      <div class="list-group list-group-flush">
+        {% for p in pending_pharmacies %}
+        <div class="list-group-item d-flex justify-content-between align-items-center px-0">
+          <div>
+            <div class="fw-semibold">{{ p.nom }}</div>
+            <small class="text-muted">{{ p.region }} · {{ p.adresse[:40] }}{% if p.adresse|length > 40 %}…{% endif %}</small>
+          </div>
+          <form method="post" action="/pharmacies/{{ p.id }}/verify">
+            <button class="btn btn-sm text-white" style="background:#2e7d32">Vérifier</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="text-muted">Toutes les pharmacies sont vérifiées <i class="bi bi-check-circle-fill text-success"></i></div>
+      {% endif %}
+      {% if stats.pharmacies_pending > 5 %}
+      <a href="/pharmacies" class="btn btn-sm btn-outline-secondary mt-2">Voir toutes ({{ stats.pharmacies_pending }})</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

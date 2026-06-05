@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/api/api_client.dart';
+
 import '../core/constants/app_colors.dart';
 import '../core/utils/location_service.dart';
 import '../core/utils/validators.dart';
 import '../providers/auth_provider.dart';
-import '../providers/pharmacy_provider.dart';
 import '../widgets/primary_button.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -17,7 +18,6 @@ class RegisterScreen extends StatefulWidget {
 
 class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey       = GlobalKey<FormState>();
-  final _nomCtrl       = TextEditingController();
   final _pharmacieCtrl = TextEditingController();
   final _adresseCtrl   = TextEditingController();
   final _telephoneCtrl = TextEditingController();
@@ -25,14 +25,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _passwordCtrl  = TextEditingController();
   final _regionCtrl    = TextEditingController();
 
-  bool _obscure     = true;
-  bool _gpsLoading  = false;
+  bool _obscure    = true;
+  bool _gpsLoading = false;
+  bool _saving     = false;
   double? _latitude;
   double? _longitude;
 
   @override
   void dispose() {
-    _nomCtrl.dispose();
     _pharmacieCtrl.dispose();
     _adresseCtrl.dispose();
     _telephoneCtrl.dispose();
@@ -44,7 +44,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   Future<void> _captureGps() async {
     setState(() => _gpsLoading = true);
-    final result = await LocationService.getCurrentLocation();
+    final (:result, :error) = await LocationService.getCurrentLocation();
     if (!mounted) return;
     setState(() {
       _gpsLoading = false;
@@ -54,10 +54,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
       }
     });
     if (result == null) {
+      final msg = error != null
+          ? LocationService.errorMessage(error)
+          : 'Impossible de récupérer votre position.';
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-              'Impossible de récupérer votre position. Vérifiez que le GPS est activé.'),
+        SnackBar(
+          content: Text(msg),
           backgroundColor: AppColors.primaryDark,
           behavior: SnackBarBehavior.floating,
         ),
@@ -67,30 +69,62 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
 
-    final pharmacyProvider = context.read<PharmacyProvider>();
-    final auth             = context.read<AuthProvider>();
+    final email    = _emailCtrl.text.trim().toLowerCase();
+    final password = _passwordCtrl.text;
 
-    // Simulation : on met à jour la pharmacie courante avec les données saisies
-    pharmacyProvider.updateCurrentPharmacyProfile(
-      nom:       _pharmacieCtrl.text.trim(),
-      adresse:   _adresseCtrl.text.trim(),
-      telephone: _telephoneCtrl.text.trim(),
-      email:     _emailCtrl.text.trim(),
-      region:    _regionCtrl.text.trim(),
-      latitude:  _latitude  ?? pharmacyProvider.currentPharmacy.latitude,
-      longitude: _longitude ?? pharmacyProvider.currentPharmacy.longitude,
-    );
+    try {
+      // 1. Créer le compte pharmacien
+      final regData = await apiClient.post('/auth/register', body: {
+        'email':    email,
+        'password': password,
+        'role':     'pharmacist',
+      });
 
-    await auth.login(_emailCtrl.text.trim(), _passwordCtrl.text);
-    if (!mounted) return;
+      // 2. Token temporaire pour créer la pharmacie
+      apiClient.setToken(regData['access_token'] as String);
 
-    Navigator.pushReplacementNamed(context, '/pharmacist');
+      // 3. Créer la pharmacie liée au compte
+      await apiClient.post('/pharmacies', body: {
+        'nom':       _pharmacieCtrl.text.trim(),
+        'adresse':   _adresseCtrl.text.trim(),
+        'telephone': _telephoneCtrl.text.trim(),
+        'email':     email,
+        'region':    _regionCtrl.text.trim(),
+        if (_latitude  != null) 'latitude':  _latitude,
+        if (_longitude != null) 'longitude': _longitude,
+      });
+
+      // 4. Ouvrir la session complète (persiste le token + charge l'id de la pharmacie)
+      if (!mounted) return;
+      final success = await context.read<AuthProvider>().login(email, password);
+      if (!mounted) return;
+      if (success) Navigator.pushReplacementNamed(context, '/pharmacist');
+
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(
+          e.statusCode == 409 ? 'Cet email est déjà utilisé.' : 'Erreur : ${e.message}',
+        ),
+        backgroundColor: AppColors.primaryDark,
+        behavior: SnackBarBehavior.floating,
+      ));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Impossible de contacter le serveur.'),
+        backgroundColor: AppColors.primaryDark,
+        behavior: SnackBarBehavior.floating,
+      ));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isLoading = context.watch<AuthProvider>().isLoading;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -112,13 +146,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 _sectionCard(
                   title: 'Votre identité',
                   children: [
-                    _field(
-                      controller: _nomCtrl,
-                      label: 'Votre nom complet',
-                      icon: Icons.person_outline,
-                      validator: (v) =>
-                          (v == null || v.isEmpty) ? 'Champ requis' : null,
-                    ),
                     _field(
                       controller: _emailCtrl,
                       label: 'Adresse e-mail',
@@ -271,7 +298,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 PrimaryButton(
                   label: 'Créer mon compte',
                   onPressed: _submit,
-                  isLoading: isLoading,
+                  isLoading: _saving,
                 ),
                 const SizedBox(height: 16),
                 Center(

@@ -218,7 +218,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            pharmacy.nom,
+            pharmacy?.nom ?? '',
             style: const TextStyle(
               color: AppColors.primary,
               fontWeight: FontWeight.w700,

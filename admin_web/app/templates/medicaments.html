@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Catalogue médicaments — PharmaSN Admin{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-4">
+  <div class="d-flex align-items-center">
+    <i class="bi bi-capsule fs-3 me-2" style="color:#2e7d32"></i>
+    <h2 class="mb-0">Catalogue global <span class="badge rounded-pill fs-6" style="background:#e8f5e9;color:#2e7d32">{{ catalogue|length }}</span></h2>
+  </div>
+  <button class="btn text-white" style="background:#2e7d32" data-bs-toggle="modal" data-bs-target="#addModal">
+    <i class="bi bi-plus-lg me-1"></i>Ajouter
+  </button>
+</div>
+
+<div class="mb-3">
+  <input type="text" id="searchInput" class="form-control" placeholder="Rechercher…" style="max-width:340px" />
+</div>
+
+<div class="card stat-card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0" id="medTable">
+      <thead class="table-light">
+        <tr><th>Nom commercial</th><th>DCI</th><th>Catégorie</th><th>Dosage</th><th>Forme</th><th>Prix indicatif</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for m in catalogue %}
+        <tr>
+          <td class="fw-semibold">{{ m.nom_commercial }}</td>
+          <td class="text-muted">{{ m.dci }}</td>
+          <td><span class="badge bg-light text-dark border">{{ m.categorie }}</span></td>
+          <td>{{ m.dosage or '—' }}</td>
+          <td>{{ m.forme_pharmaceutique or '—' }}</td>
+          <td>{% if m.prix_indicatif %}{{ m.prix_indicatif }} FCFA{% else %}—{% endif %}</td>
+          <td>
+            <form method="post" action="/medicaments/{{ m.id }}/delete"
+                  onsubmit="return confirm('Supprimer {{ m.nom_commercial }} ?')">
+              <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center text-muted py-4">Catalogue vide.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal Ajout -->
+<div class="modal fade" id="addModal" tabindex="-1">
+  <div class="modal-dialog">
+    <form method="post" action="/medicaments/add" class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Ajouter au catalogue</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label fw-semibold">Nom commercial *</label>
+            <input name="nom_commercial" class="form-control" required />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">DCI (molécule) *</label>
+            <input name="dci" class="form-control" required />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Catégorie *</label>
+            <input name="categorie" class="form-control" list="catList" required />
+            <datalist id="catList">
+              {% for cat in ["Antalgique","Antibiotique","Anti-inflammatoire","Antipaludique","Antidiabétique","Bronchodilatateur","Gastro-entérologie","Antihypertenseur","Antiparasitaire","Vitamines","Suppléments","Réhydratation"] %}
+              <option value="{{ cat }}">{% endfor %}
+            </datalist>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Dosage</label>
+            <input name="dosage" class="form-control" placeholder="ex : 500 mg" />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Forme pharmaceutique</label>
+            <input name="forme_pharmaceutique" class="form-control" list="formeList" />
+            <datalist id="formeList">
+              {% for f in ["Comprimes","Gelule","Sirop","Injectable","Pommade","Spray","Sachet","Gouttes"] %}
+              <option value="{{ f }}">{% endfor %}
+            </datalist>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Prix indicatif (FCFA)</label>
+            <input name="prix_indicatif" type="number" step="0.01" class="form-control" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+        <button type="submit" class="btn text-white" style="background:#2e7d32">Ajouter</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.getElementById("searchInput").addEventListener("input", function() {
+  const q = this.value.toLowerCase();
+  document.querySelectorAll("#medTable tbody tr").forEach(row => {
+    row.style.display = row.textContent.toLowerCase().includes(q) ? "" : "none";
+  });
+});
+</script>
+{% endblock %}

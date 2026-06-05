@@ -1,16 +1,13 @@
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/api/api_client.dart';
 import '../models/medicament_reference.dart';
 import '../models/pharmacy_model.dart';
 
-/// Résultat de recherche visiteur : une pharmacie + les médicaments dispo qui matchent.
 class ResultatRecherche {
-  final PharmacyModel           pharmacie;
-  final List<MedicamentReference> medicamentsDispos;
-  final double?                 distanceKm;
+  final PharmacyModel             pharmacie;
+  final List<Map<String, dynamic>> medicamentsDispos;
+  final double?                   distanceKm;
 
   const ResultatRecherche({
     required this.pharmacie,
@@ -20,32 +17,41 @@ class ResultatRecherche {
 }
 
 class CatalogueProvider extends ChangeNotifier {
-  static const String _keyCatalogue     = 'catalogue_v1';
-  static const String _keyDisponibilite = 'disponibilite_v1';
-
-  // ── Catalogue global ──────────────────────────────────────────────────────
   final List<MedicamentReference> _catalogue = [];
+  bool    _isLoading = false;
+  String? _error;
 
-  // ── Disponibilités : pharmacieId → Set<medicamentId> ─────────────────────
-  // Un médicament présent dans le Set = disponible chez cette pharmacie.
-  final Map<String, Set<String>> _disponibilites = {};
+  List<MedicamentReference> get catalogue  => List.unmodifiable(_catalogue);
+  bool                      get isLoading  => _isLoading;
+  String?                   get error      => _error;
+
+  List<String> get categories =>
+      _catalogue.map((m) => m.categorie).toSet().toList()..sort();
 
   CatalogueProvider() {
-    _loadPersistedData();
+    fetchCatalogue();
   }
 
-  // ── Getters catalogue ────────────────────────────────────────────────────
-
-  List<MedicamentReference> get catalogue => List.unmodifiable(_catalogue);
-
-  List<String> get categories {
-    return (_catalogue.map((m) => m.categorie).toSet().toList()..sort());
+  Future<void> fetchCatalogue() async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      final data = await apiClient.get('/catalogue') as List;
+      _catalogue
+        ..clear()
+        ..addAll(data.map((e) => MedicamentReference.fromApi(e as Map<String, dynamic>)));
+    } on ApiException catch (e) {
+      _error = 'Erreur catalogue (${e.statusCode})';
+    } catch (_) {
+      _error = 'Impossible de charger le catalogue.';
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
   }
 
-  List<MedicamentReference> filtrer({
-    String query     = '',
-    String categorie = '',
-  }) {
+  List<MedicamentReference> filtrer({String query = '', String categorie = ''}) {
     final q   = query.trim().toLowerCase();
     final cat = categorie.trim().toLowerCase();
     return _catalogue.where((m) {
@@ -58,201 +64,133 @@ class CatalogueProvider extends ChangeNotifier {
     }).toList();
   }
 
-  // ── Getters disponibilités ───────────────────────────────────────────────
-
-  bool estDisponible(String pharmacieId, String medicamentId) =>
-      _disponibilites[pharmacieId]?.contains(medicamentId) ?? false;
-
-  /// Médicaments disponibles chez une pharmacie donnée.
-  List<MedicamentReference> disponiblesPourPharmacie(String pharmacieId) {
-    final ids = _disponibilites[pharmacieId] ?? {};
-    return _catalogue.where((m) => ids.contains(m.id)).toList();
-  }
-
-  /// Nombre de médicaments disponibles chez une pharmacie.
-  int nbDisponibles(String pharmacieId) =>
-      _disponibilites[pharmacieId]?.length ?? 0;
-
-  // ── Actions pharmacien ───────────────────────────────────────────────────
-
-  Future<void> setDisponible(
-    String pharmacieId,
-    String medicamentId,
-    bool   value,
-  ) async {
-    _disponibilites.putIfAbsent(pharmacieId, () => {});
-    if (value) {
-      _disponibilites[pharmacieId]!.add(medicamentId);
-    } else {
-      _disponibilites[pharmacieId]!.remove(medicamentId);
-    }
-    notifyListeners();
-    await _persistDisponibilites();
-  }
-
-  // ── Stats globales (utilisées par le dashboard admin) ────────────────────
-
-  /// Nombre de médicaments disponibles dans au moins une pharmacie.
-  int get nbMedicamentsDisponiblesPartout {
-    final ids = <String>{};
-    for (final set in _disponibilites.values) {
-      ids.addAll(set);
-    }
-    return ids.length;
-  }
-
-  /// Nombre total de paires (pharmacie, médicament) actives.
-  int get nbTotalDisponibilites =>
-      _disponibilites.values.fold(0, (sum, s) => sum + s.length);
-
-  /// Nombre de médicaments du catalogue non disponibles dans aucune pharmacie.
-  int get nbMedicamentsSansStock {
-    final idsDispos = <String>{};
-    for (final set in _disponibilites.values) {
-      idsDispos.addAll(set);
-    }
-    return _catalogue.where((m) => !idsDispos.contains(m.id)).length;
-  }
-
-  Future<void> ajouterAuCatalogue(MedicamentReference ref) async {
-    // Vérifier que l'id n'existe pas déjà
-    if (_catalogue.any((m) => m.id == ref.id)) return;
-    _catalogue.add(ref);
-    notifyListeners();
-    await _persistCatalogue();
-  }
-
-  // ── Recherche visiteur ───────────────────────────────────────────────────
-
-  /// Retourne les pharmacies ayant des médicaments correspondant à [query],
-  /// triées par distance si les coordonnées utilisateur sont fournies.
-  List<ResultatRecherche> rechercherPourVisiteur({
+  /// Recherche les pharmacies ayant un médicament disponible, via l'API.
+  Future<List<ResultatRecherche>> rechercherPourVisiteur({
     required String              query,
     required List<PharmacyModel> toutesLesPharmacies,
     double?                      userLat,
     double?                      userLon,
-  }) {
-    final q = query.trim().toLowerCase();
+  }) async {
+    if (query.trim().length < 2) return [];
+    try {
+      final params = <String, String>{'q': query.trim()};
+      final data = await apiClient.get('/search', query: params) as List;
 
-    // Médicaments du catalogue qui matchent la recherche
-    final medsMatchants = q.isEmpty
-        ? _catalogue
-        : _catalogue.where((m) =>
-            m.nomCommercial.toLowerCase().contains(q) ||
-            m.dci.toLowerCase().contains(q) ||
-            m.categorie.toLowerCase().contains(q)).toList();
+      final resultats = data.map((item) {
+        final pharmacieData = item as Map<String, dynamic>;
+        final pharmacieId   = pharmacieData['pharmacie_id'] as String;
 
-    if (medsMatchants.isEmpty && q.isNotEmpty) return [];
+        // Retrouver l'objet PharmacyModel complet depuis la liste déjà chargée
+        final pharmacie = toutesLesPharmacies.firstWhere(
+          (p) => p.id == pharmacieId,
+          orElse: () => PharmacyModel(
+            id:          pharmacieId,
+            nom:         pharmacieData['pharmacie_nom'] as String? ?? '',
+            adresse:     pharmacieData['pharmacie_adresse'] as String? ?? '',
+            telephone:   pharmacieData['pharmacie_telephone'] as String? ?? '',
+            email:       '',
+            region:      pharmacieData['pharmacie_region'] as String? ?? '',
+            latitude:    (pharmacieData['latitude']  as num?)?.toDouble() ?? 0,
+            longitude:   (pharmacieData['longitude'] as num?)?.toDouble() ?? 0,
+            horaires:    const {},
+            medicaments: const [],
+            isVerified:  pharmacieData['is_verified'] as bool? ?? false,
+          ),
+        );
 
-    final resultats = <ResultatRecherche>[];
+        final meds = List<Map<String, dynamic>>.from(
+          (pharmacieData['medicaments'] as List?) ?? [],
+        );
 
-    for (final pharmacie in toutesLesPharmacies) {
-      final ids     = _disponibilites[pharmacie.id] ?? {};
-      final dispos  = medsMatchants
-          .where((m) => ids.contains(m.id))
-          .toList();
+        final distanceKm = (userLat != null && userLon != null)
+            ? pharmacie.distanceTo(userLat, userLon)
+            : null;
 
-      // Si recherche vide → afficher toutes les pharmacies avec leurs dispos
-      // Si recherche non vide → n'afficher que celles qui ont au moins 1 match
-      if (q.isNotEmpty && dispos.isEmpty) continue;
-      if (q.isEmpty    && ids.isEmpty)    continue;
+        return ResultatRecherche(
+          pharmacie:         pharmacie,
+          medicamentsDispos: meds,
+          distanceKm:        distanceKm,
+        );
+      }).toList();
 
-      final distanceKm = (userLat != null && userLon != null)
-          ? pharmacie.distanceTo(userLat, userLon)
-          : null;
-
-      resultats.add(ResultatRecherche(
-        pharmacie:         pharmacie,
-        medicamentsDispos: q.isEmpty ? disponiblesPourPharmacie(pharmacie.id) : dispos,
-        distanceKm:        distanceKm,
-      ));
-    }
-
-    // Tri par distance si disponible, sinon par nom de pharmacie
-    resultats.sort((a, b) {
-      if (a.distanceKm != null && b.distanceKm != null) {
-        return a.distanceKm!.compareTo(b.distanceKm!);
-      }
-      return a.pharmacie.nom.compareTo(b.pharmacie.nom);
-    });
-
-    return resultats;
-  }
-
-  // ── Persistance ───────────────────────────────────────────────────────────
-
-  Future<void> _loadPersistedData() async {
-    final prefs = await SharedPreferences.getInstance();
-
-    // Catalogue
-    final savedCat = prefs.getString(_keyCatalogue);
-    if (savedCat != null && savedCat.isNotEmpty) {
-      try {
-        final list = (jsonDecode(savedCat) as List)
-            .whereType<Map>()
-            .map((m) => MedicamentReference.fromMap(Map<String, dynamic>.from(m)))
-            .where((m) => m.id.isNotEmpty)
-            .toList();
-        if (list.isNotEmpty) {
-          _catalogue
-            ..clear()
-            ..addAll(list);
-        } else {
-          _loadDefaultCatalogue();
+      resultats.sort((a, b) {
+        if (a.distanceKm != null && b.distanceKm != null) {
+          return a.distanceKm!.compareTo(b.distanceKm!);
         }
-      } catch (_) {
-        _loadDefaultCatalogue();
-      }
-    } else {
-      _loadDefaultCatalogue();
-      await _persistCatalogue();
+        return a.pharmacie.nom.compareTo(b.pharmacie.nom);
+      });
+      return resultats;
+    } catch (_) {
+      return [];
     }
+  }
 
-    // Disponibilités
-    final savedDispo = prefs.getString(_keyDisponibilite);
-    if (savedDispo != null && savedDispo.isNotEmpty) {
-      try {
-        final map = jsonDecode(savedDispo) as Map<String, dynamic>;
-        map.forEach((pharmacieId, ids) {
-          _disponibilites[pharmacieId] =
-              Set<String>.from((ids as List).map((e) => e.toString()));
-        });
-      } catch (_) {
-        _loadDefaultDisponibilites();
+  // ── Stock pharmacien ─────────────────────────────────────────────────────────
+  // pharmacyId → { catalogueId → (stockId, disponible) }
+  final Map<String, Map<String, _StockEntry>> _stockByPharmacy = {};
+
+  Future<void> fetchPharmacyStock(String pharmacyId) async {
+    try {
+      final data = await apiClient.get('/pharmacies/$pharmacyId/medicaments') as List;
+      final map = <String, _StockEntry>{};
+      for (final item in data.cast<Map<String, dynamic>>()) {
+        final catalogueId = item['medicament_id'] as String?;
+        if (catalogueId != null) {
+          map[catalogueId] = _StockEntry(
+            stockId:    item['id'] as String,
+            disponible: item['disponible'] as bool? ?? false,
+          );
+        }
       }
-    } else {
-      _loadDefaultDisponibilites();
-      await _persistDisponibilites();
+      _stockByPharmacy[pharmacyId] = map;
+      notifyListeners();
+    } catch (_) {
+      // Non bloquant
     }
+  }
 
+  bool isInStock(String pharmacieId, String medicamentId) =>
+      _stockByPharmacy[pharmacieId]?.containsKey(medicamentId) ?? false;
+
+  bool estDisponible(String pharmacieId, String medicamentId) =>
+      _stockByPharmacy[pharmacieId]?[medicamentId]?.disponible ?? false;
+
+  int nbDisponibles(String pharmacieId) =>
+      _stockByPharmacy[pharmacieId]?.values.where((e) => e.disponible).length ?? 0;
+
+  List<MedicamentReference> disponiblesPourPharmacie(String pharmacieId) {
+    final stockMap = _stockByPharmacy[pharmacieId];
+    if (stockMap == null) return [];
+    return _catalogue
+        .where((m) => stockMap[m.id]?.disponible == true)
+        .toList();
+  }
+
+  Future<void> setDisponible(
+    String pharmacieId,
+    String catalogueId,
+    bool   value,
+  ) async {
+    final entry = _stockByPharmacy[pharmacieId]?[catalogueId];
+    if (entry == null) return;
+
+    entry.disponible = value;
     notifyListeners();
-  }
 
-  void _loadDefaultCatalogue() {
-    _catalogue
-      ..clear()
-      ..addAll(MedicamentReference.catalogueInitial);
+    try {
+      await apiClient.put(
+        '/pharmacies/$pharmacieId/medicaments/${entry.stockId}',
+        body: {'disponible': value},
+      );
+    } catch (_) {
+      entry.disponible = !value;
+      notifyListeners();
+    }
   }
+}
 
-  // Disponibilités initiales pour la démo
-  void _loadDefaultDisponibilites() {
-    _disponibilites['pharmacie_001'] = {'med_001', 'med_002', 'med_003', 'med_009'};
-    _disponibilites['pharmacie_002'] = {'med_005', 'med_007', 'med_010', 'med_014'};
-  }
-
-  Future<void> _persistCatalogue() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _keyCatalogue,
-      jsonEncode(_catalogue.map((m) => m.toMap()).toList()),
-    );
-  }
-
-  Future<void> _persistDisponibilites() async {
-    final prefs = await SharedPreferences.getInstance();
-    final map   = _disponibilites.map(
-      (key, val) => MapEntry(key, val.toList()),
-    );
-    await prefs.setString(_keyDisponibilite, jsonEncode(map));
-  }
+class _StockEntry {
+  final String stockId;
+  bool disponible;
+  _StockEntry({required this.stockId, required this.disponible});
 }

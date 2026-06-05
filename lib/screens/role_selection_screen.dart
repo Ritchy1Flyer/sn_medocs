@@ -23,16 +23,23 @@ class RoleSelectionScreen extends StatelessWidget {
                 children: [
                   const SizedBox(height: 24),
                   Container(
-                    width: 80,
-                    height: 80,
-                    decoration: const BoxDecoration(
-                      color: AppColors.primary,
+                    width: 88,
+                    height: 88,
+                    decoration: BoxDecoration(
                       shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.primary.withValues(alpha: 0.35),
+                          blurRadius: 20,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
                     ),
-                    child: const Icon(
-                      Icons.local_pharmacy_rounded,
-                      size: 44,
-                      color: AppColors.white,
+                    child: ClipOval(
+                      child: Image.asset(
+                        'assets/images/logo.png',
+                        fit: BoxFit.cover,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 20),
@@ -79,14 +86,6 @@ class RoleSelectionScreen extends StatelessWidget {
                     color: AppColors.primaryLight,
                     onTap: () => _selectRole(context, UserRole.pharmacist),
                   ),
-                  const SizedBox(height: 16),
-                  _RoleCard(
-                    icon: Icons.admin_panel_settings_rounded,
-                    title: AppTexts.roleAdmin,
-                    description: AppTexts.roleAdminDesc,
-                    color: AppColors.primaryDark,
-                    onTap: () => _selectRole(context, UserRole.admin),
-                  ),
                 ],
               ),
             ),
@@ -102,8 +101,6 @@ class RoleSelectionScreen extends StatelessWidget {
       case UserRole.visitor:
         Navigator.pushReplacementNamed(context, '/visitor');
       case UserRole.pharmacist:
-        Navigator.pushReplacementNamed(context, '/login');
-      case UserRole.admin:
         Navigator.pushReplacementNamed(context, '/login');
     }
   }
